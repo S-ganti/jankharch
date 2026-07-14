@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="JanKharch — India's public money operating system. Know where your tax money goes."
+    />
+    <title>JanKharch — Know Where Your Tax Money Goes</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..800&family=Fraunces:ital,opsz,wght@1,9..144,400..600&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233c49e8'/%3E%3Cpath d='M9 22.5c2 1.4 4.5 1.4 6-.5V9h4v13c0 3-2.5 5-6 5-2.2 0-4.4-.8-6-2.2l2-2.3z' fill='white'/%3E%3Ccircle cx='22.5' cy='10.5' r='2.5' fill='%23e4af3c'/%3E%3C/svg%3E"
+    />
+    <script>
+      // Apply persisted theme before first paint to avoid flash
+      (function () {
+        try {
+          var t = localStorage.getItem("jk-theme");
+          var dark =
+            t === "dark" ||
+            (!t && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (dark) document.documentElement.classList.add("dark");
+          if (localStorage.getItem("jk-contrast") === "high")
+            document.documentElement.setAttribute("data-contrast", "high");
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
