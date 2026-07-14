@@ -53,7 +53,7 @@ export function IconButton({
     <button
       aria-label={label}
       title={label}
-      className={`inline-flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-200 active:scale-95 ${
+      className={`inline-flex h-11 w-11 items-center justify-center transition-all duration-200 active:scale-95 ${
         active
           ? "bg-royal-600 text-white shadow-glow-royal"
           : "text-ink-500 dark:text-ink-400 hover:bg-ink-100 dark:hover:bg-ink-800 hover:text-ink-800 dark:hover:text-ink-100"

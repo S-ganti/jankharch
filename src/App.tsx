@@ -36,7 +36,7 @@ export default function App() {
         Skip to content
       </a>
       <Navbar />
-      <main id="main" tabIndex={-1} className="pb-20 pt-16 outline-none md:pb-0">
+      <main id="main" tabIndex={-1} className="pb-20 pt-[98px] outline-none md:pb-0">
         {/* key remounts the routed page so the enter animation plays per navigation */}
         <div key={pathname} className="page-enter">
           <Routes>

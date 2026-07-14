@@ -1,148 +1,106 @@
-import { Link, useNavigate } from "react-router-dom";
-import { CATEGORY_META, contractorById, deptByShort, type Project } from "../data/mock";
+import { Link } from "react-router-dom";
+import { contractorById, deptByShort, type Project } from "../data/mock";
 import { distanceKm, fmtDate, inr, timeAgo } from "../lib/format";
 import { useApp } from "../state/AppState";
 import { Icon } from "./icons";
-import { ProgressBar, StatusBadge } from "./ui";
+import { StatusBadge } from "./ui";
 
 export function ProjectCard({ project: p, index = 0 }: { project: Project; index?: number }) {
   const { saved, toggleSaved, location, showToast } = useApp();
-  const navigate = useNavigate();
-  const meta = CATEGORY_META[p.category];
   const dept = deptByShort(p.deptShort);
   const contractor = contractorById(p.contractorId);
   const isSaved = saved.includes(p.id);
-  const dist = location ? distanceKm(location.x, location.y, p.x, p.y) : null;
+  const distance = location ? distanceKm(location.x, location.y, p.x, p.y) : null;
+  const released = p.budgetL ? Math.round((p.spentL / p.budgetL) * 100) : 0;
 
   const share = async () => {
     const url = `${window.location.origin}${import.meta.env.BASE_URL}#/project/${p.id}`;
     try {
       await navigator.clipboard.writeText(url);
-      showToast("Link copied to clipboard");
+      showToast("Project link copied");
     } catch {
       showToast(url);
     }
   };
 
   return (
-    <article
-      className="card card-hover min-w-0 p-5 sm:p-6 focus-within:ring-2 focus-within:ring-royal-500/40"
-      style={{ animationDelay: `${Math.min(index, 8) * 55}ms` }}
-    >
-      {/* Header */}
-      <div className="flex items-start gap-3.5">
-        <div
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg"
-          style={{ backgroundColor: `${meta.color}18`, color: meta.color }}
-          aria-hidden="true"
-        >
-          {meta.icon}
+    <article className="group flex h-full flex-col border border-ink-300 bg-[#fffdf8] transition duration-300 hover:-translate-y-1 hover:border-royal-600 hover:shadow-pop dark:border-ink-700 dark:bg-ink-925" style={{ animationDelay: `${Math.min(index, 8) * 55}ms` }}>
+      <div className="flex items-center justify-between border-b border-ink-200 px-5 py-3 dark:border-ink-800">
+        <div className="flex items-center gap-2">
+          <span className="grid h-7 min-w-7 place-items-center bg-ink-900 px-1.5 text-[9px] font-extrabold uppercase text-white dark:bg-saffron-400 dark:text-ink-950" aria-hidden="true">
+            {p.category.slice(0, 2)}
+          </span>
+          <span className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-ink-600 dark:text-ink-300">{p.category}</span>
         </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-ink-500 dark:text-ink-400">
-            <span className="font-semibold text-ink-700 dark:text-ink-200">{dept.short}</span>
-            <span aria-hidden="true">·</span>
-            <span>{p.area} · Ward {p.ward}</span>
-            {dist !== null && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-0.5 font-medium text-royal-600 dark:text-royal-400">
-                  <Icon name="mapPin" size={11} /> {dist} km away
-                </span>
-              </>
-            )}
-          </div>
-          <Link
-            to={`/project/${p.id}`}
-            className="mt-1 block text-[16.5px] font-bold leading-snug tracking-tight text-ink-900 hover:text-royal-700 dark:text-white dark:hover:text-royal-300 transition-colors"
-          >
+        <span className="text-[10px] font-bold text-ink-500 dark:text-ink-400">Updated {timeAgo(p.lastUpdate)}</span>
+      </div>
+
+      <div className="flex flex-1 flex-col p-5 sm:p-6">
+        <div className="flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-[0.1em] text-ink-500 dark:text-ink-400">
+          <span className="text-royal-700 dark:text-royal-300">{dept.short}</span>
+          <span aria-hidden="true">/</span>
+          <span>{p.area}</span>
+          <span aria-hidden="true">/</span>
+          <span>Ward {p.ward}</span>
+          {distance !== null && <span className="ml-auto normal-case tracking-normal text-saffron-700 dark:text-saffron-300">{distance} km away</span>}
+        </div>
+
+        <Link to={`/project/${p.id}`} className="mt-4 block focus-visible:outline-offset-4">
+          <h2 className="font-display text-[24px] font-semibold leading-[1.08] tracking-[-0.02em] text-ink-900 transition group-hover:text-royal-700 dark:text-white dark:group-hover:text-royal-300">
             {p.name}
+          </h2>
+        </Link>
+
+        <div className="mt-5 flex items-end justify-between gap-4 border-y border-ink-200 py-4 dark:border-ink-800">
+          <div>
+            <p className="data-label">Sanctioned value</p>
+            <p className="mt-1 font-display text-[30px] font-semibold leading-none text-ink-900 dark:text-white">{inr(p.budgetL)}</p>
+          </div>
+          <StatusBadge status={p.status} delayed={p.delayed} />
+        </div>
+
+        <div className="mt-5">
+          <div className="mb-2 flex items-center justify-between text-[10px] font-bold text-ink-500 dark:text-ink-400">
+            <span>{inr(p.spentL)} released</span>
+            <span>{p.progressPct}% work complete</span>
+          </div>
+          <div className="relative h-2 overflow-hidden bg-ink-100 dark:bg-ink-800" aria-label={`${p.progressPct}% project progress`}>
+            <div className={`absolute inset-y-0 left-0 ${p.delayed ? "bg-red-600" : "bg-civic-500"}`} style={{ width: `${p.progressPct}%` }} />
+            <span className="absolute inset-y-0 w-px bg-ink-900 dark:bg-white" style={{ left: `${Math.min(released, 100)}%` }} aria-hidden="true" />
+          </div>
+        </div>
+
+        <div className="mt-5 flex-1 border-l-2 border-saffron-400 pl-4">
+          <p className="flex items-center gap-1.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-royal-700 dark:text-royal-300">
+            <Icon name="sparkles" size={12} /> Plain-language brief
+          </p>
+          <p className="mt-2 line-clamp-3 text-[13px] leading-6 text-ink-700 dark:text-ink-300">{p.aiSummary}</p>
+        </div>
+
+        {p.riskFlags.length > 0 ? (
+          <div className="mt-5 flex items-start gap-2 border border-red-300 bg-red-50 px-3 py-2.5 text-[11px] font-bold leading-5 text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+            <Icon name="alert" size={14} className="mt-0.5 shrink-0" />
+            {p.riskFlags.length} automated risk {p.riskFlags.length === 1 ? "signal" : "signals"} detected
+          </div>
+        ) : null}
+
+        <div className="mt-5 flex items-center justify-between border-t border-ink-200 pt-4 dark:border-ink-800">
+          <div className="flex gap-1">
+            <button onClick={() => toggleSaved(p.id)} aria-pressed={isSaved} aria-label={isSaved ? "Remove project from watchlist" : "Add project to watchlist"} className={`inline-flex min-h-11 items-center gap-1.5 px-2 text-[11px] font-bold transition ${isSaved ? "text-saffron-700 dark:text-saffron-300" : "text-ink-600 hover:text-royal-700 dark:text-ink-300"}`}>
+              <Icon name="bookmark" size={15} fill={isSaved ? "currentColor" : "none"} /> {isSaved ? "Watching" : "Watch"}
+            </button>
+            <button onClick={share} aria-label="Copy project link" className="inline-flex min-h-11 items-center gap-1.5 px-2 text-[11px] font-bold text-ink-600 hover:text-royal-700 dark:text-ink-300">
+              <Icon name="share" size={15} /> Share
+            </button>
+          </div>
+          <Link to={`/project/${p.id}`} className="inline-flex min-h-11 items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-royal-700 hover:gap-3 dark:text-royal-300">
+            Open ledger <Icon name="arrowRight" size={14} />
           </Link>
         </div>
-        <div className="shrink-0 text-right">
-          <p className="text-[19px] font-extrabold tracking-tight text-ink-900 dark:text-white tabular-nums">
-            {inr(p.budgetL)}
-          </p>
-          <p className="text-[11.5px] text-ink-400 dark:text-ink-500">sanctioned</p>
-        </div>
-      </div>
-
-      {/* Status row */}
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <StatusBadge status={p.status} delayed={p.delayed} />
-        <span className="text-[12px] text-ink-400 dark:text-ink-500">
-          Approved {fmtDate(p.approvalDate)}
-        </span>
-        {p.riskFlags.length > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11.5px] font-semibold text-red-600 dark:bg-red-950/50 dark:text-red-400">
-            <Icon name="alert" size={11} />
-            {p.riskFlags.length} risk flag{p.riskFlags.length > 1 ? "s" : ""}
-          </span>
-        )}
-      </div>
-
-      {/* Progress */}
-      {p.progressPct > 0 && (
-        <div className="mt-4">
-          <div className="mb-1.5 flex items-center justify-between text-[12px]">
-            <span className="text-ink-500 dark:text-ink-400">
-              {inr(p.spentL)} released · {p.paymentsCount} tranche{p.paymentsCount !== 1 ? "s" : ""}
-            </span>
-            <span className="font-semibold text-ink-700 dark:text-ink-200 tabular-nums">{p.progressPct}%</span>
-          </div>
-          <ProgressBar pct={p.progressPct} tone={p.delayed ? "red" : p.status === "Completed" ? "green" : "blue"} />
-        </div>
-      )}
-
-      {/* AI summary */}
-      <div className="mt-4 rounded-xl border border-royal-100 bg-royal-50/60 p-3.5 dark:border-royal-900/50 dark:bg-royal-950/30">
-        <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-royal-600 dark:text-royal-400">
-          <Icon name="sparkles" size={12} /> AI Summary
-        </p>
-        <p className="text-[13.5px] leading-relaxed text-ink-700 dark:text-ink-300 line-clamp-3">
-          {p.aiSummary}
+        <p className="mt-2 truncate text-[10px] text-ink-500 dark:text-ink-400">
+          {contractor ? `Awarded to ${contractor.name}` : "Contractor not yet awarded"} · Approved {fmtDate(p.approvalDate)}
         </p>
       </div>
-
-      {/* Footer actions */}
-      <div className="mt-4 flex items-center justify-between border-t border-ink-100 pt-3.5 dark:border-ink-800">
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => toggleSaved(p.id)}
-            aria-pressed={isSaved}
-            aria-label={isSaved ? "Remove from saved" : "Save project"}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-all active:scale-95 ${
-              isSaved
-                ? "text-gold-600 dark:text-gold-300"
-                : "text-ink-500 hover:bg-ink-100 hover:text-ink-800 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-ink-100"
-            }`}
-          >
-            <Icon name="bookmark" size={15} fill={isSaved ? "currentColor" : "none"} />
-            {isSaved ? "Saved" : "Save"}
-          </button>
-          <button
-            onClick={share}
-            aria-label="Share project"
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-ink-500 transition-all hover:bg-ink-100 hover:text-ink-800 active:scale-95 dark:text-ink-400 dark:hover:bg-ink-800 dark:hover:text-ink-100"
-          >
-            <Icon name="share" size={15} /> Share
-          </button>
-        </div>
-        <button
-          onClick={() => navigate(`/project/${p.id}`)}
-          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-semibold text-royal-600 transition-all hover:bg-royal-50 active:scale-95 dark:text-royal-400 dark:hover:bg-royal-950/50"
-        >
-          View Details <Icon name="arrowRight" size={14} />
-        </button>
-      </div>
-
-      {/* Contractor strip */}
-      {contractor && (
-        <p className="mt-2.5 truncate text-[11.5px] text-ink-400 dark:text-ink-500">
-          Contractor: <span className="font-medium text-ink-500 dark:text-ink-400">{contractor.name}</span>
-          {" · "}Updated {timeAgo(p.lastUpdate)}
-        </p>
-      )}
     </article>
   );
 }

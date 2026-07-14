@@ -1,17 +1,19 @@
+@import url("https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,500;6..72,600;6..72,700&display=swap");
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --bg: 249 250 251;
-  --surface: 255 255 255;
-  --ring: 60 73 232;
+  --bg: 244 241 233;
+  --surface: 255 253 248;
+  --ring: 31 91 121;
   color-scheme: light;
 }
 
 .dark {
-  --bg: 9 12 23;
-  --surface: 19 24 41;
+  --bg: 9 19 26;
+  --surface: 16 28 36;
   color-scheme: dark;
 }
 
@@ -23,6 +25,8 @@
   body {
     @apply bg-ink-50 text-ink-900 font-sans dark:bg-ink-950 dark:text-ink-100;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01";
+    background-image: linear-gradient(rgba(23, 36, 44, 0.025) 1px, transparent 1px);
+    background-size: 100% 32px;
   }
   ::selection {
     @apply bg-royal-600/90 text-white;
@@ -50,16 +54,16 @@
 
 @layer components {
   .card {
-    @apply bg-white dark:bg-ink-900 rounded-2xl border border-ink-100 dark:border-ink-800 shadow-soft;
+    @apply bg-[#fffdf8] dark:bg-ink-925 rounded-xl border border-ink-200/80 dark:border-ink-800 shadow-soft;
   }
   .card-hover {
-    @apply transition-all duration-300 hover:shadow-lift hover:-translate-y-0.5 hover:border-ink-200 dark:hover:border-ink-700;
+    @apply transition-all duration-300 hover:shadow-lift hover:-translate-y-0.5 hover:border-royal-300 dark:hover:border-royal-700;
   }
   .glass {
-    @apply bg-white/70 dark:bg-ink-925/70 backdrop-blur-xl border border-white/60 dark:border-ink-800/60;
+    @apply bg-[#fffdf8]/80 dark:bg-ink-925/80 backdrop-blur-xl border border-white/60 dark:border-ink-800/60;
   }
   .glass-strong {
-    @apply bg-white/85 dark:bg-ink-925/85 backdrop-blur-2xl border border-ink-100/80 dark:border-ink-800/80;
+    @apply bg-[#fffdf8]/90 dark:bg-ink-925/90 backdrop-blur-2xl border border-ink-200/80 dark:border-ink-800/80;
   }
   .chip {
     @apply inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium border transition-all duration-200 cursor-pointer select-none whitespace-nowrap;
@@ -103,6 +107,39 @@
   }
 }
 
+@layer components {
+  .editorial-kicker {
+    @apply inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-saffron-700 dark:text-saffron-300;
+  }
+  .editorial-kicker::before {
+    content: "";
+    @apply h-px w-7 bg-saffron-500;
+  }
+  .ledger-card {
+    @apply relative overflow-hidden border-y border-ink-200/90 bg-[#fffdf8] dark:border-ink-800 dark:bg-ink-925;
+  }
+  .ledger-card::before {
+    content: "";
+    @apply absolute inset-y-0 left-0 w-1 bg-royal-600;
+  }
+  .civic-rule {
+    background-image: repeating-linear-gradient(90deg, rgba(23,36,44,.24) 0 1px, transparent 1px 7px);
+    height: 1px;
+  }
+  .data-label {
+    @apply text-[10px] font-extrabold uppercase tracking-[0.14em] text-ink-500 dark:text-ink-400;
+  }
+  .paper-grid {
+    background-color: #fffdf8;
+    background-image: linear-gradient(rgba(24,52,71,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(24,52,71,.06) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .dark .paper-grid {
+    background-color: #101c24;
+    background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+  }
+}
+
 /* ---- Atmosphere ---- */
 .grain::before {
   content: "";
@@ -120,9 +157,9 @@
 
 .hero-mesh {
   background:
-    radial-gradient(52rem 30rem at 12% -8%, rgba(60, 73, 232, 0.13), transparent 60%),
-    radial-gradient(44rem 28rem at 88% 4%, rgba(32, 122, 80, 0.11), transparent 55%),
-    radial-gradient(30rem 22rem at 65% 90%, rgba(228, 175, 60, 0.1), transparent 60%);
+    radial-gradient(52rem 30rem at 12% -8%, rgba(31, 91, 121, 0.16), transparent 60%),
+    radial-gradient(44rem 28rem at 88% 4%, rgba(23, 106, 86, 0.11), transparent 55%),
+    radial-gradient(30rem 22rem at 65% 90%, rgba(222, 134, 16, 0.12), transparent 60%);
 }
 .dark .hero-mesh {
   background:

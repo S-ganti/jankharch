@@ -20,11 +20,11 @@ Geo-tagged Progress → Completion Certificate → Audit → Citizen Feedback
 
 ## Features
 
-- **Landing page** — animated hero, live interactive map of Bengaluru, scrolling spend ticker, feature and how-it-works sections.
+- **Landing page** — a map-led Bengaluru front page with a city-spending pulse, accountability lead story and neighbourhood-first call to action.
 - **Onboarding** — set your location by GPS, ward number, PIN code or area; the whole app personalises to you.
-- **Home feed** — social-style cards with budget, department, category, distance-from-you, status, approval date, AI summary, and save / share / details.
-- **Project detail** — the full 10-stage money-trail timeline, location map, budget breakdown, contractor & department info, official documents, AI summary, risk flags, and a citizen-comments space.
-- **City map** — a custom, theme-aware SVG map with category layer filters (roads, water, parks, buildings, hospitals, schools, transport, utilities) and per-project popups.
+- **City feed** — an editorial public-spending briefing with sector/status filters, geographic distance, release-vs-progress indicators and plain-language summaries.
+- **Project ledger** — an evidence-first record with the full 10-stage money trail, accountability signals, budget composition, agency and contractor context, and source-document previews.
+- **Ward map** — a full-screen spatial ledger with project layers, risk-only mode and a focused record inspector.
 - **Global search** — one box across projects, departments, contractors, budgets, wards and tender numbers, plus a ⌘K / Ctrl+K command palette.
 - **Alerts** — subscribe to new projects, budget approvals, tender publication, payment release, completion and delays.
 - **Profile** — saved projects, followed areas, notification and appearance settings.
@@ -32,7 +32,8 @@ Geo-tagged Progress → Completion Certificate → Audit → Citizen Feedback
 
 ## Design & accessibility
 
-- Royal-blue / deep-green civic palette with saffron, gold and alert-red accents; Inter type; glassmorphism, soft shadows, generous spacing.
+- Civic-newsroom visual system: paper and deep-ink surfaces, saffron wayfinding, editorial Newsreader headlines and compact Manrope data typography.
+- Evidence-first hierarchy, restrained square geometry, ledger rules and high-density data without generic dashboard chrome.
 - **Dark mode**, **high-contrast mode**, keyboard-first navigation, focus rings, skip links, reduced-motion support.
 - Responsive across desktop, tablet and mobile (with a mobile tab bar).
 

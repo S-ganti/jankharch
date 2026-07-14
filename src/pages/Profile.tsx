@@ -27,10 +27,10 @@ export default function Profile() {
         <div className="pointer-events-none absolute inset-0 hero-mesh" aria-hidden="true" />
         <div className="relative flex flex-wrap items-center gap-5">
           <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-royal-500 to-civic-600 text-2xl font-extrabold text-white shadow-lift">
-            T
+            C
           </span>
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-extrabold tracking-tight text-ink-900 dark:text-white">Tobai</h1>
+            <h1 className="font-display text-3xl font-semibold tracking-tight text-ink-900 dark:text-white">Bengaluru Citizen</h1>
             <p className="mt-0.5 text-[14px] text-ink-500 dark:text-ink-400">
               Citizen watchdog · {location ? `${location.name}, Bengaluru` : "Location not set"}
             </p>
