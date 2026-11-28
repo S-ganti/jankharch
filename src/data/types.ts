@@ -20,9 +20,14 @@ export type Flag = "paid-exceeds-order" | "identical-bills";
 
 export interface Bill {
   no?: string;
-  date?: string; // ISO yyyy-mm-dd
+  date?: string; // ISO yyyy-mm-dd: payment (RTGS) date when published
+  /** bill register date, when the source gives a separate payment date */
+  billDate?: string;
+  /** RTGS payment reference */
+  rtgs?: string;
   grossRs?: number;
   netRs?: number;
+  deductionRs?: number;
   /** [source index into meta.sources, 1-based line number in that file] */
   src: [number, number];
 }
@@ -33,6 +38,8 @@ export interface Work {
   wo?: string;
   /** "<regime>:<ward no>" or "common" for city-wide / office-code rows */
   ward: string;
+  /** division/office code from the common file's ward column */
+  office?: string;
   fy: string;
   desc: string;
   contractor?: string;

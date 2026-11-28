@@ -24,7 +24,17 @@ function Body({ ds }: { ds: Dataset }) {
   };
   const [filter, setFilter] = useState("");
 
-  const regime = ds.mapRegime;
+  // Ward maps with a published boundary file. A selected ward shows on its own map.
+  const boundaryRegimes = useMemo(() => [...new Set(ds.wards.map((w) => w.regime))].sort(), [ds]);
+  const selRegime = selected?.split(":")[0];
+  const asked = params.get("m");
+  const regime = selRegime && boundaryRegimes.includes(selRegime) ? selRegime
+    : asked && boundaryRegimes.includes(asked) ? asked : ds.mapRegime;
+  const setRegime = (r: string) => {
+    const next = new URLSearchParams(params);
+    next.set("m", r); next.delete("w");
+    setParams(next, { replace: true });
+  };
   const wards = useMemo(() => (regime ? ds.wards.filter((w) => w.regime === regime) : []), [ds, regime]);
 
   // Every ward that has records, for the accessible list (includes regimes without boundaries).
@@ -49,6 +59,14 @@ function Body({ ds }: { ds: Dataset }) {
 
       <div className="rule-double mt-8 grid gap-10 pt-6 lg:grid-cols-[1fr_380px]">
         <div>
+          {boundaryRegimes.length > 1 && (
+            <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Ward map">
+              <span className="folio mr-1">Ward map</span>
+              {boundaryRegimes.map((r) => (
+                <button key={r} className="chip" aria-pressed={regime === r} onClick={() => setRegime(r)}>{r} wards</button>
+              ))}
+            </div>
+          )}
           <WardMap wards={wards} value={(k) => ds.wardStats.get(k)?.paidRs} selected={selected} onSelect={setSelected} className="h-[520px] sm:h-[680px]" />
           <p className="mt-3 text-[15px] italic text-ink3">Unshaded: no records in the loaded files. Works in regimes without a published boundary file appear in the list but not on the map.</p>
         </div>

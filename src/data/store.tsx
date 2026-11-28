@@ -132,8 +132,11 @@ export function regimeLabel(regime: string): string {
 export function wardName(ds: Dataset, key: string): string {
   if (key === "common") return "City-wide";
   const ward = ds.wardByKey.get(key);
-  const no = key.split(":")[1];
-  return ward ? `Ward ${no} · ${ward.name}` : `Ward ${no}`;
+  const [regime, no] = key.split(":");
+  // Ward numbers repeat across the 198/225/243 maps; a real name tells them apart,
+  // otherwise say which map the number belongs to.
+  const named = ward && ward.name !== `Ward ${no}` ? ward.name : undefined;
+  return named ? `Ward ${no} · ${named}` : `Ward ${no} · ${regime}-ward map`;
 }
 
 export function wardRegime(key: string): string {

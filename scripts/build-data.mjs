@@ -71,7 +71,12 @@ const COLUMNS = {
   contractor: [/^contractorname$/, /^contractor$/, /^nameofcontractor$/, /^agency$/, /^agencyname$/, /^vendor$/, /^vendorname$/],
   sanctioned: [/^workorderamount$/, /^woamount$/, /^sanctionedamount$/, /^sanctionamount$/, /^estimatedcost$/, /^estimateamount$/, /^amountsanctioned$/, /^tenderamount$/],
   gross: [/^grossamount$/, /^billamount$/, /^grossbillamount$/, /^amount$/, /^gross$/, /^totalamount$/],
-  net: [/^netamount$/, /^net$/, /^paidamount$/, /^amountpaid$/, /^netpaid$/, /^paymentamount$/],
+  net: [/^netamount$/, /^net$/, /^nett$/, /^nettamount$/, /^paidamount$/, /^amountpaid$/, /^netpaid$/, /^paymentamount$/],
+  // OpenCity 2025-26 layout packs fields together: "JOB</a>description" and
+  // "BR - no / date CBR - / Rtgs - no / date". Split in splitPacked().
+  wodetails: [/^wodetails$/, /^workorderdetails$/],
+  brdetails: [/^brnumber$/, /^brdetails$/],
+  deduction: [/^deduction$/, /^deductions$/],
   date: [/^paymentdate$/, /^paiddate$/, /^cbrdate$/, /^brdate$/, /^billdate$/, /^sbrdate$/, /^date$/, /^workorderdate$/, /^wodate$/],
   billNo: [/^cbrno$/, /^brno$/, /^sbrno$/, /^billno$/, /^billnumber$/],
   fy: [/^fy$/, /^financialyear$/, /^year$/, /^finyear$/],
@@ -123,6 +128,47 @@ function fyOf(date) {
   const [y, m] = date.split("-").map(Number);
   const start = m >= 4 ? y : y - 1;
   return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
+}
+
+// "198-21-000007</a>Comprehensive Development of ..." → job + description
+function splitWO(v) {
+  const s = String(v ?? "");
+  const i = s.search(/<\/a>/i);
+  if (i === -1) return { desc: s.trim() };
+  return { job: s.slice(0, i).replace(/<[^>]*>/g, "").trim(), desc: s.slice(i + 4).trim() };
+}
+
+// "BR - 000109 / 15-Sep-2021CBR - / Rtgs - 001464 / 01-Apr-2025"
+// → bill register no + date, RTGS (payment) no + date. Any part may be blank.
+function splitBR(v) {
+  const s = String(v ?? "");
+  const br = s.match(/\bBR\s*-\s*(\d*)\s*\/\s*(\d{1,2}-[A-Za-z]{3}-\d{4})?/);
+  const rtgs = s.match(/Rtgs\s*-\s*(\d*)\s*\/\s*(\d{1,2}-[A-Za-z]{3}-\d{4})?/i);
+  return {
+    billNo: br?.[1] ? `BR ${br[1]}` : undefined,
+    billDate: br?.[2] ? isoDate(br[2]) : undefined,
+    rtgsNo: rtgs?.[1] || undefined,
+    paidDate: rtgs?.[2] ? isoDate(rtgs[2]) : undefined,
+  };
+}
+
+// The source appends the contractor's phone number to the name, and sometimes
+// prefixes a vendor code. Phone numbers are personal data: never published.
+const PHONE = /(\+?91[\s-]?)?[6-9]\d{9}|0\d{2,4}[\s-]?\d{6,8}/g;
+function cleanContractor(v) {
+  let s = String(v ?? "").trim();
+  const code = s.match(/^(\d{5,6})\s+/);
+  if (code) s = s.slice(code[0].length);
+  const hadPhone = PHONE.test(s);
+  PHONE.lastIndex = 0;
+  s = s.replace(PHONE, " ").replace(/\s{2,}/g, " ").replace(/[\s,;/-]+$/, "").trim();
+  return { name: s || undefined, code: code?.[1], hadPhone };
+}
+function stripPhones(s) {
+  if (!s) return { s, n: 0 };
+  let n = 0;
+  const out = s.replace(PHONE, () => { n++; return "[number removed]"; });
+  return { s: out, n };
 }
 
 function fyFromName(name) {
@@ -191,12 +237,14 @@ function parseKML(text) {
 }
 
 function wardNoFromProps(props) {
-  for (const [k, v] of Object.entries(props)) {
-    const nk = norm(k);
-    if (/^(wardno|wardnumber|wardid|kgiswardno|newwardno|wardnum|ward)$/.test(nk)) {
-      const n = parseInt(String(v), 10);
-      if (Number.isFinite(n)) return n;
-    }
+  // In priority order: GBA 2023 KML carries both WardNo (1–243) and WardID (an
+  // internal id like 4878); the ward number is the one the payments use.
+  const entries = Object.entries(props).map(([k, v]) => [norm(k), v]);
+  for (const want of ["wardno", "wardnumber", "kgiswardno", "newwardno", "wardnum", "ward", "wardid"]) {
+    const hit = entries.find(([k]) => k === want);
+    if (!hit) continue;
+    const n = parseInt(String(hit[1]), 10);
+    if (Number.isFinite(n)) return n;
   }
   const m = String(props.name ?? props.Name ?? "").match(/\b(\d{1,3})\b/);
   return m ? +m[1] : undefined;
@@ -333,7 +381,8 @@ function main() {
       file, kind: "works", regime: fileRegime ?? "unknown", fy: fileFY ?? "mixed", sha256, rows: 0, bytes: buf.length,
       title: info.title ?? `BBMP/GBA work orders and payments${fileFY ? ` ${fileFY}` : ""}${fileRegime ? ` (${fileRegime === "common" ? "common" : fileRegime + "-ward"} file)` : ""}`,
       publisher: info.publisher ?? "OpenCity (data.opencity.in), compiled from BBMP/GBA IFMS",
-      url: info.url ?? "https://data.opencity.in/dataset/bbmp-work-orders-and-payments-2024-25",
+      // Exact dataset page only when data/sources.json gives it; otherwise the portal search.
+      url: info.url ?? "https://data.opencity.in/dataset?q=bbmp+work+orders+and+payments",
       license: info.license ?? "Public Domain (as listed by OpenCity)",
       retrievedAt: info.retrievedAt ?? statSync(path).mtime.toISOString().slice(0, 10),
       columns: Object.fromEntries(Object.entries(map).map(([k, i]) => [k, headers[i]])),
@@ -366,17 +415,30 @@ function main() {
       let ward;
       const wn = parseInt(wardRaw, 10);
       const regime = get(r, "regime") || fileRegime || "unknown";
-      if (Number.isFinite(wn) && String(wn) === wardRaw.replace(/^0+/, "")) ward = `${regime}:${wn}`;
+      let office;
+      if (regime === "common") {
+        // The common file's ward column holds division/office codes (e.g. 303, 317), not wards.
+        ward = "common";
+        office = wardRaw || undefined;
+      } else if (Number.isFinite(wn) && String(wn) === wardRaw.replace(/^0+/, "")) ward = `${regime}:${wn}`;
       else {
         ward = "common";
         if (wardRaw) warn("ward-office-code", "Rows whose ward column holds an office code or text were filed under 'city-wide / common'");
         else warn("row-no-ward", "Rows with an empty ward column were filed under 'city-wide / common'");
       }
 
-      const date = isoDate(get(r, "date"));
+      const packedWO = map.wodetails != null ? splitWO(get(r, "wodetails")) : {};
+      const packedBR = map.brdetails != null ? splitBR(get(r, "brdetails")) : {};
+      const date = isoDate(get(r, "date")) ?? packedBR.paidDate ?? packedBR.billDate;
+      if (map.brdetails != null && !packedBR.paidDate) warn("row-no-paid-date", "Rows with no RTGS payment date use the bill register date");
       const fy = get(r, "fy") || fileFY || (date ? fyOf(date) : "unknown");
-      const job = get(r, "job");
+      const job = get(r, "job") || packedWO.job || "";
       const wo = get(r, "wo");
+      const descRaw = get(r, "desc") || packedWO.desc || "";
+      const { s: descClean, n: descPhones } = stripPhones(descRaw);
+      if (descPhones) { warn("desc-phone-removed", "Phone-like numbers in work descriptions were removed"); report.push(`  phone-like number removed from description, line ${line}`); }
+      const ctr = cleanContractor(get(r, "contractor"));
+      if (ctr.hadPhone) warn("contractor-phone-removed", "Phone numbers appended to contractor names were removed (personal data)");
       const key = `${fy}|${job || wo || `${file}#${line}`}`;
       if (!job && !wo) warn("row-no-job", "Rows with no job or work-order number were kept as single-bill works");
 
@@ -384,16 +446,23 @@ function main() {
       if (!w) {
         w = {
           id: `${fy}-${(job || wo || `${srcIdx}x${line}`).replace(/[^A-Za-z0-9]+/g, "-")}`.replace(/-+$/, ""),
-          job: job || undefined, wo: wo || undefined, ward, fy,
-          desc: get(r, "desc") || "(description not published)",
-          contractor: get(r, "contractor") || undefined,
+          job: job || undefined, wo: wo || undefined, ward, office, fy,
+          desc: descClean || "(description not published)",
+          contractor: ctr.name,
           sanctionedRs: money(get(r, "sanctioned")),
           paidRs: 0, bills: [],
         };
         works.set(key, w);
       }
-      if (!w.contractor && get(r, "contractor")) w.contractor = get(r, "contractor");
-      w.bills.push({ no: get(r, "billNo") || undefined, date, grossRs: gross, netRs: net, src: [srcIdx, line] });
+      if (!w.contractor && ctr.name) w.contractor = ctr.name;
+      w.bills.push({
+        no: get(r, "billNo") || packedBR.billNo || undefined,
+        date,
+        billDate: packedBR.paidDate ? packedBR.billDate : undefined,
+        rtgs: packedBR.rtgsNo,
+        grossRs: gross, netRs: net, deductionRs: money(get(r, "deduction")),
+        src: [srcIdx, line],
+      });
       w.paidRs += amount;
       loaded++;
     }

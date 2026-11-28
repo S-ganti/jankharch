@@ -62,7 +62,10 @@ function Front({ ds }: { ds: Dataset }) {
       <section className="mx-auto max-w-page px-5 sm:px-8" aria-label="Totals in the ledger">
         <dl className="rule-double grid grid-cols-2 gap-x-6 gap-y-8 pt-6 md:grid-cols-4">
           <Figure label="Paid out, as recorded" value={inr(t.paidRs)} note={`${t.bills.toLocaleString("en-IN")} bill instalments`} />
-          <Figure label="Works" value={t.works.toLocaleString("en-IN")} note={`across ${t.wards} wards`} />
+          <Figure label="Works" value={t.works.toLocaleString("en-IN")} note={(() => {
+            const maps = new Set(ds.works.map((w) => w.ward.split(":")[0]).filter((r) => r !== "common")).size;
+            return maps > 1 ? `${t.wards} ward numbers across ${maps} ward maps, plus city-wide` : `across ${t.wards} wards`;
+          })()} />
           <Figure label="Contractors paid" value={t.contractors.toLocaleString("en-IN")} note="named in the files" />
           <Figure label="Raised for checking" value={flagged.toLocaleString("en-IN")} note={<Link to="/ledger?flags=1" className="link">see which</Link>} accent />
         </dl>
