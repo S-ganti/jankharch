@@ -23,3 +23,8 @@ Thumbs.db
 
 # local tooling (portable node lives outside the repo)
 .tools/
+
+# raw source downloads: recorded by hash in public/data/meta.json, not committed
+data/raw/*
+!data/raw/README.md
+data/build-report.txt

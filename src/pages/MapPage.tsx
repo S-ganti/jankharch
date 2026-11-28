@@ -1,73 +1,128 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { BengaluruMap } from "../components/BengaluruMap";
-import { Icon } from "../components/icons";
-import { StatusBadge } from "../components/ui";
-import { CATEGORY_META, PROJECTS, type Category } from "../data/mock";
+import { Link, useSearchParams } from "react-router-dom";
+import { Folio, WithData } from "../components/ui";
+import { WardMap } from "../components/WardMap";
+import { WorkRow } from "../components/WorkRow";
+import { useDataset, wardName, type Dataset } from "../data/store";
+import { CATEGORIES } from "../data/types";
 import { inr } from "../lib/format";
 import { useApp } from "../state/AppState";
 
-const FILTERS: { label: string; cats: Category[] }[] = [
-  { label: "Roads", cats: ["Roads"] }, { label: "Parks", cats: ["Parks"] },
-  { label: "Water", cats: ["Water", "Drainage"] }, { label: "Buildings", cats: ["Buildings"] },
-  { label: "Health", cats: ["Hospitals"] }, { label: "Schools", cats: ["Schools"] },
-  { label: "Transport", cats: ["Transport"] }, { label: "Utilities", cats: ["Lighting", "Waste"] },
-];
-
 export default function MapPage() {
-  const { location } = useApp();
-  const [active, setActive] = useState<Set<string>>(new Set());
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [onlyRisky, setOnlyRisky] = useState(false);
+  const ds = useDataset();
+  return <WithData>{ds && <Body ds={ds} />}</WithData>;
+}
 
-  const projects = useMemo(() => {
-    let list = PROJECTS;
-    if (active.size) {
-      const categories = new Set(FILTERS.filter((filter) => active.has(filter.label)).flatMap((filter) => filter.cats));
-      list = list.filter((project) => categories.has(project.category));
-    }
-    return onlyRisky ? list.filter((project) => project.riskFlags.length > 0) : list;
-  }, [active, onlyRisky]);
+function Body({ ds }: { ds: Dataset }) {
+  const { followed, toggleFollow, homeWard, setHomeWard, showToast } = useApp();
+  const [params, setParams] = useSearchParams();
+  const selected = params.get("w");
+  const setSelected = (k: string | null) => {
+    const next = new URLSearchParams(params);
+    if (k) next.set("w", k); else next.delete("w");
+    setParams(next, { replace: true });
+  };
+  const [filter, setFilter] = useState("");
 
-  const selected = projects.find((project) => project.id === selectedId) ?? null;
-  const totalCr = Math.round(projects.reduce((sum, project) => sum + project.budgetL, 0) / 100);
-  const toggle = (label: string) => setActive((current) => { const next = new Set(current); next.has(label) ? next.delete(label) : next.add(label); return next; });
+  const regime = ds.mapRegime;
+  const wards = useMemo(() => (regime ? ds.wards.filter((w) => w.regime === regime) : []), [ds, regime]);
+
+  // Every ward that has records, for the accessible list (includes regimes without boundaries).
+  const listed = useMemo(() => {
+    const keys = [...ds.wardStats.keys()].filter((k) => k !== "common");
+    return keys
+      .map((k) => ({ key: k, label: wardName(ds, k), paid: ds.wardStats.get(k)!.paidRs }))
+      .filter((r) => r.label.toLowerCase().includes(filter.trim().toLowerCase()))
+      .sort((a, b) => b.paid - a.paid);
+  }, [ds, filter]);
+
+  const stat = selected ? ds.wardStats.get(selected) : undefined;
+  const label = selected ? wardName(ds, selected) : "";
+  const recent = selected ? ds.works.filter((w) => w.ward === selected).slice(0, 6) : [];
+  const topContractors = stat ? [...stat.contractors.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5) : [];
+  const catMax = stat ? Math.max(1, ...Object.values(stat.byCategory).map((v) => v ?? 0)) : 1;
 
   return (
-    <div className="bg-ink-950 text-white">
-      <header className="mx-auto flex max-w-[1440px] flex-col gap-5 border-b border-white/15 px-4 py-7 sm:px-6 lg:flex-row lg:items-end lg:justify-between lg:px-8">
-        <div><p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-saffron-300">Spatial public ledger</p><h1 className="mt-2 font-display text-5xl font-semibold">Bengaluru ward map</h1><p className="mt-2 text-[12px] text-ink-300">{projects.length} visible records · {inr(totalCr * 100)} {location ? `· centred near ${location.name}` : ""}</p></div>
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 border border-white/25 px-4 text-[11px] font-bold"><input type="checkbox" checked={onlyRisky} onChange={(event) => setOnlyRisky(event.target.checked)} className="h-4 w-4 accent-orange-500" /><Icon name="alert" size={14} className="text-saffron-300" /> Show accountability risks only</label>
-      </header>
+    <div className="mx-auto max-w-page px-5 py-12 sm:px-8">
+      <Folio>Map · {regime ? `${regime}-ward boundaries` : "no boundary file loaded"}</Folio>
+      <h1 className="mt-4 text-[44px] font-normal leading-[1.02] tracking-[-0.025em] sm:text-[64px]">Where it was paid</h1>
 
-      <div className="mx-auto flex max-w-[1440px] gap-2 overflow-x-auto border-b border-white/15 px-4 py-3 sm:px-6 lg:px-8">
-        <button onClick={() => setActive(new Set())} className={`min-h-10 shrink-0 border px-3 text-[10px] font-bold uppercase tracking-wider ${active.size === 0 ? "border-saffron-400 bg-saffron-400 text-ink-950" : "border-white/20 text-ink-300"}`}>All layers</button>
-        {FILTERS.map((filter) => <button key={filter.label} onClick={() => toggle(filter.label)} aria-pressed={active.has(filter.label)} className={`min-h-10 shrink-0 border px-3 text-[10px] font-bold uppercase tracking-wider ${active.has(filter.label) ? "border-saffron-400 bg-saffron-400 text-ink-950" : "border-white/20 text-ink-300 hover:border-white/60"}`}><span className="mr-2 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: CATEGORY_META[filter.cats[0]].mapColor }} />{filter.label}</button>)}
-      </div>
-
-      <main className="mx-auto grid max-w-[1440px] lg:grid-cols-[1fr_380px]">
-        <div className="relative min-h-[620px] border-b border-white/15 lg:border-b-0 lg:border-r">
-          <BengaluruMap projects={projects} height="h-[620px] lg:h-[calc(100vh-245px)] lg:min-h-[650px]" selectedId={selectedId} onSelect={setSelectedId} userLocation={location ? { x: location.x, y: location.y, name: location.name } : null} />
-          <p className="pointer-events-none absolute bottom-4 left-4 border border-white/15 bg-ink-950/85 px-3 py-2 text-[9px] font-bold uppercase tracking-wider text-ink-300 backdrop-blur">Select a pin to inspect its record</p>
+      <div className="rule-double mt-8 grid gap-10 pt-6 lg:grid-cols-[1fr_380px]">
+        <div>
+          <WardMap wards={wards} value={(k) => ds.wardStats.get(k)?.paidRs} selected={selected} onSelect={setSelected} className="h-[520px] sm:h-[680px]" />
+          <p className="mt-3 text-[15px] italic text-ink3">Unshaded: no records in the loaded files. Works in regimes without a published boundary file appear in the list but not on the map.</p>
         </div>
 
-        <aside className="max-h-[calc(100vh-245px)] min-h-[650px] overflow-y-auto bg-[#fffdf8] text-ink-900 dark:bg-ink-925 dark:text-white" aria-label="Projects on map">
-          <div className="sticky top-0 z-10 border-b border-ink-300 bg-[#fffdf8]/95 px-5 py-4 backdrop-blur dark:border-ink-700 dark:bg-ink-925/95"><p className="data-label">{selected ? "Selected record" : "Records in view"}</p><p className="mt-1 font-display text-2xl font-semibold">{selected ? selected.area : `${projects.length} public works`}</p></div>
-          {selected ? (
-            <div className="p-5">
-              <button onClick={() => setSelectedId(null)} className="mb-5 inline-flex min-h-11 items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-royal-700 dark:text-royal-300"><Icon name="arrowLeft" size={13} /> All visible records</button>
-              <p className="data-label">{selected.category} · {selected.deptShort}</p>
-              <h2 className="mt-3 font-display text-3xl font-semibold leading-tight">{selected.name}</h2>
-              <div className="mt-5"><StatusBadge status={selected.status} delayed={selected.delayed} /></div>
-              <dl className="mt-6 divide-y divide-ink-300 border-y border-ink-300 dark:divide-ink-700 dark:border-ink-700">{[["Sanctioned", inr(selected.budgetL)], ["Released", inr(selected.spentL)], ["Location", `Ward ${selected.ward}, ${selected.area}`], ["Physical progress", `${selected.progressPct}%`]].map(([label, value]) => <div key={label} className="flex justify-between gap-4 py-3"><dt className="text-[10px] font-bold uppercase tracking-wider text-ink-500">{label}</dt><dd className="text-right text-[12px] font-extrabold">{value}</dd></div>)}</dl>
-              {selected.riskFlags.length > 0 && <div className="mt-5 border-l-4 border-red-600 bg-red-50 p-4 text-[11px] font-bold leading-5 text-red-900 dark:bg-red-950/40 dark:text-red-200"><Icon name="alert" size={14} className="mb-2" />{selected.riskFlags[0]}</div>}
-              <Link to={`/project/${selected.id}`} className="mt-6 flex min-h-12 items-center justify-center gap-2 bg-ink-900 text-[11px] font-extrabold uppercase tracking-wider text-white dark:bg-saffron-400 dark:text-ink-950">Open full money trail <Icon name="arrowRight" size={14} /></Link>
+        <aside aria-live="polite">
+          {stat && selected ? (
+            <div className="animate-ink">
+              <div className="flex items-start justify-between gap-4 border-b border-ink pb-3">
+                <h2 className="text-[30px] leading-tight">{label}</h2>
+                <button onClick={() => setSelected(null)} className="folio pt-2 hover:!text-ink" aria-label="Close ward">close ×</button>
+              </div>
+              <dl className="mt-5 grid grid-cols-3 gap-4">
+                <div><dt className="folio">Paid</dt><dd className="num mt-1 text-[20px]">{inr(stat.paidRs)}</dd></div>
+                <div><dt className="folio">Works</dt><dd className="num mt-1 text-[20px]">{stat.works}</dd></div>
+                <div><dt className="folio">Raised</dt><dd className="num mt-1 text-[20px] text-sindoor">{stat.flagged}</dd></div>
+              </dl>
+
+              <div className="mt-6 flex flex-wrap gap-2">
+                <button className="btn-line !min-h-9 !px-3 !text-[11px]" onClick={() => toggleFollow(selected, label)}>{followed.includes(selected) ? "Watching ✓" : "Watch this ward"}</button>
+                <button className="btn-line !min-h-9 !px-3 !text-[11px]" onClick={() => { setHomeWard(selected); showToast(`${label} is now your ward`); }}>{homeWard === selected ? "My ward ✓" : "Make my ward"}</button>
+              </div>
+
+              <h3 className="folio mt-8 border-b border-rule pb-1.5">By sector (keyword-based)</h3>
+              <ul className="mt-3 space-y-2">
+                {CATEGORIES.filter((c) => stat.byCategory[c]).sort((a, b) => (stat.byCategory[b] ?? 0) - (stat.byCategory[a] ?? 0)).map((c) => (
+                  <li key={c} className="grid grid-cols-[90px_1fr_80px] items-center gap-3 text-[15px]">
+                    <span>{c}</span>
+                    <span className="h-[3px] bg-rule"><span className="block h-full bg-ink" style={{ width: `${((stat.byCategory[c] ?? 0) / catMax) * 100}%` }} /></span>
+                    <span className="num text-right text-[13px]">{inr(stat.byCategory[c])}</span>
+                  </li>
+                ))}
+              </ul>
+
+              {topContractors.length > 0 && (
+                <>
+                  <h3 className="folio mt-8 border-b border-rule pb-1.5">Largest contractors here</h3>
+                  <ol className="mt-2">
+                    {topContractors.map(([name, rs]) => (
+                      <li key={name} className="flex justify-between gap-4 border-b border-rule py-2 text-[15px]">
+                        <Link to={`/search?q=${encodeURIComponent(name)}`} className="link truncate">{name}</Link>
+                        <span className="num shrink-0 text-[13px]">{inr(rs)}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
+
+              <Link to={`/ledger?ward=${encodeURIComponent(selected)}`} className="btn-ink mt-8 w-full">Open this ward's ledger</Link>
             </div>
           ) : (
-            <ul className="divide-y divide-ink-200 dark:divide-ink-800">{projects.slice(0, 40).map((project) => <li key={project.id}><button onClick={() => setSelectedId(project.id)} className="grid min-h-[78px] w-full grid-cols-[9px_1fr_auto] items-center gap-3 px-5 text-left transition hover:bg-ink-50 dark:hover:bg-ink-900"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: CATEGORY_META[project.category].mapColor }} /><span className="min-w-0"><span className="block truncate text-[12px] font-extrabold">{project.name}</span><span className="mt-1 block text-[9px] font-bold uppercase tracking-wider text-ink-500">Ward {project.ward} · {project.area} · {project.status}</span></span><span className="font-display text-base font-semibold">{inr(project.budgetL)}</span></button></li>)}</ul>
+            <div>
+              <label htmlFor="ward-filter" className="folio">Wards with records · {listed.length}</label>
+              <input id="ward-filter" className="field mt-2" placeholder="filter by name or number" value={filter} onChange={(e) => setFilter(e.target.value)} />
+              <ol className="mt-3 max-h-[560px] overflow-y-auto">
+                {listed.map((r) => (
+                  <li key={r.key}>
+                    <button onClick={() => setSelected(r.key)} className="flex w-full justify-between gap-4 border-b border-rule py-2.5 text-left text-[16px] hover:text-sindoor">
+                      <span className="truncate">{r.label}</span>
+                      <span className="num shrink-0 text-[13px] text-ink2">{inr(r.paid)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </div>
           )}
         </aside>
-      </main>
+      </div>
+
+      {recent.length > 0 && selected && (
+        <section className="mt-16" aria-label={`Latest entries in ${label}`}>
+          <h2 className="rule-double pt-4 text-[28px]">Latest in {label}</h2>
+          <div className="mt-4">{recent.map((w) => <WorkRow key={w.id} work={w} ds={ds} showWard={false} />)}</div>
+        </section>
+      )}
     </div>
   );
 }

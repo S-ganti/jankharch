@@ -1,132 +1,53 @@
 /** @type {import('tailwindcss').Config} */
+// Bahi-khata design tokens: handmade paper, iron-gall ink, one red ("sindoor")
+// accent taken from the traditional red-bound Indian account ledger. Colours
+// resolve through CSS variables (src/index.css) so dark and high-contrast
+// modes swap the whole palette without per-class overrides.
+const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   darkMode: "class",
   theme: {
     extend: {
       colors: {
-        royal: {
-          50: "#edf6fb",
-          100: "#d9eaf4",
-          200: "#b7d7e8",
-          300: "#86bad3",
-          400: "#4f96b7",
-          500: "#2e7597",
-          600: "#1f5b79",
-          700: "#1c4961",
-          800: "#1b3e51",
-          900: "#183447",
-          950: "#0a1d2a",
-        },
-        civic: {
-          50: "#effaf3",
-          100: "#d9f2e1",
-          200: "#b5e5c8",
-          300: "#85d0a7",
-          400: "#52b481",
-          500: "#23836b",
-          600: "#176a56",
-          700: "#196242",
-          800: "#164e36",
-          900: "#13402e",
-          950: "#09241a",
-        },
-        saffron: {
-          50: "#fff8e8",
-          100: "#feefc3",
-          200: "#fddd82",
-          300: "#f9c54b",
-          400: "#f2a91f",
-          500: "#de8610",
-          600: "#bf650b",
-          700: "#99480d",
-          800: "#7d3912",
-          900: "#682f12",
-        },
-        gold: {
-          100: "#faf0d2",
-          200: "#f4dfa2",
-          300: "#ecc868",
-          400: "#e4af3c",
-          500: "#d99720",
-          600: "#bc7518",
-          700: "#965417",
-        },
-        ink: {
-          50: "#f4f1e9",
-          100: "#e8e3d8",
-          200: "#d3cbbd",
-          300: "#b2a999",
-          400: "#8e8476",
-          500: "#70675c",
-          600: "#595149",
-          700: "#45413b",
-          800: "#302f2d",
-          900: "#17242c",
-          925: "#101c24",
-          950: "#09131a",
-        },
+        paper: v("paper"),
+        leaf: v("leaf"), // raised paper
+        ink: v("ink"),
+        ink2: v("ink2"),
+        ink3: v("ink3"),
+        rule: v("rule"),
+        sindoor: v("sindoor"),
       },
       fontFamily: {
-        sans: [
-          "Manrope",
-          "ui-sans-serif",
-          "system-ui",
-          "-apple-system",
-          "Segoe UI",
-          "sans-serif",
-        ],
-        display: ["Newsreader", "Iowan Old Style", "Georgia", "serif"],
+        serif: ['"EB Garamond"', '"Iowan Old Style"', "Georgia", "serif"],
+        mono: ['"IBM Plex Mono"', "ui-monospace", "Consolas", "monospace"],
+        kn: ['"Noto Serif Kannada"', '"EB Garamond"', "serif"],
       },
-      boxShadow: {
-        soft: "0 1px 2px rgba(19,24,41,0.04), 0 4px 16px rgba(19,24,41,0.06)",
-        lift: "0 2px 4px rgba(19,24,41,0.05), 0 12px 32px rgba(19,24,41,0.10)",
-        pop: "0 4px 12px rgba(19,24,41,0.08), 0 24px 64px rgba(19,24,41,0.16)",
-        "glow-royal": "0 0 0 1px rgba(60,73,232,0.25), 0 8px 32px rgba(60,73,232,0.25)",
+      fontSize: {
+        folio: ["10.5px", { lineHeight: "1.4", letterSpacing: "0.14em" }],
       },
-      borderRadius: {
-        "2.5xl": "1.25rem",
-        "3.5xl": "1.75rem",
+      maxWidth: {
+        page: "1280px",
+        measure: "38rem",
       },
       animation: {
-        "fade-up": "fadeUp 0.7s cubic-bezier(0.22,1,0.36,1) both",
-        "fade-in": "fadeIn 0.5s ease both",
-        "scale-in": "scaleIn 0.45s cubic-bezier(0.22,1,0.36,1) both",
-        shimmer: "shimmer 1.8s linear infinite",
-        "pin-pulse": "pinPulse 2.4s cubic-bezier(0.4,0,0.6,1) infinite",
-        "slow-spin": "spin 14s linear infinite",
-        ticker: "ticker 42s linear infinite",
-        "draw-line": "drawLine 1.4s cubic-bezier(0.22,1,0.36,1) both",
+        ink: "ink 0.6s cubic-bezier(0.22,1,0.36,1) both",
+        stamp: "stamp 0.7s cubic-bezier(0.2,1.4,0.4,1) both",
+        pulse: "pulse 1.6s ease-in-out infinite",
       },
       keyframes: {
-        fadeUp: {
-          "0%": { opacity: "0", transform: "translateY(18px)" },
+        ink: {
+          "0%": { opacity: "0", transform: "translateY(6px)" },
           "100%": { opacity: "1", transform: "translateY(0)" },
         },
-        fadeIn: {
-          "0%": { opacity: "0" },
-          "100%": { opacity: "1" },
+        stamp: {
+          "0%": { opacity: "0", transform: "scale(1.35) rotate(-18deg)" },
+          "100%": { opacity: "1", transform: "scale(1) rotate(-8deg)" },
         },
-        scaleIn: {
-          "0%": { opacity: "0", transform: "scale(0.96) translateY(8px)" },
-          "100%": { opacity: "1", transform: "scale(1) translateY(0)" },
-        },
-        shimmer: {
-          "0%": { backgroundPosition: "-400px 0" },
-          "100%": { backgroundPosition: "400px 0" },
-        },
-        pinPulse: {
-          "0%": { transform: "scale(1)", opacity: "0.6" },
-          "70%": { transform: "scale(2.6)", opacity: "0" },
-          "100%": { transform: "scale(2.6)", opacity: "0" },
-        },
-        ticker: {
-          "0%": { transform: "translateX(0)" },
-          "100%": { transform: "translateX(-50%)" },
-        },
-        drawLine: {
-          "0%": { transform: "scaleY(0)" },
-          "100%": { transform: "scaleY(1)" },
+        pulse: {
+          "0%,100%": { opacity: "0.45" },
+          "50%": { opacity: "0.85" },
         },
       },
     },

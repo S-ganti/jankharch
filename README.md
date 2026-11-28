@@ -1,70 +1,73 @@
-# JanKharch — India's Public Money Operating System
+# JanKharch — Bengaluru public ledger
 
-> **Know where your tax money goes.**
-> An AI-powered citizen transparency platform that traces every public rupee in **Bengaluru** — from budget line to completion certificate — and explains it in plain language.
+> **Every rupee, entered in the public ledger.**
+> Bengaluru's published work orders and payments, arranged ward by ward, with every figure traced back to the file and line it came from.
 
-JanKharch turns opaque government spending into a readable, social-style feed. This is a **standalone MVP** for Bengaluru city: it runs entirely in the browser on ~100 realistic, seeded mock projects — no backend required — so it can be demoed to citizens, officials, journalists and civic-tech accelerators today.
+JanKharch is a static, browser-only site. It does not hold or invent figures: a zero-dependency script reads published source files, checks them, and writes the dataset the site loads. Where a stage of the money trail is not published, the site says so rather than filling it.
 
-**Live demo:** https://s-ganti.github.io/jankharch/
+**Live site:** https://s-ganti.github.io/jankharch/
 
 ---
 
-## The money trail
+## Where the data comes from
 
-The spending feed is only the first layer. Every project connects the full chain of public accountability:
+| Stage of the money trail | Source | Status |
+|---|---|---|
+| Work order, payments | BBMP/GBA IFMS releases, compiled by [OpenCity](https://data.opencity.in/) (public domain) | **In the ledger** |
+| Ward boundaries | OpenCity ward maps (GeoJSON/KML) | **In the ledger** |
+| Budget allocation | GBA corporation budgets 2026-27 (PDF/XLSX) | next to link |
+| Tender published / awarded | Karnataka Public Procurement Portal (KPPP) | next to link; no bulk award export |
+| Approval, geo-tagged progress, completion | not published in machine-readable form | — |
+| Audit | Karnataka State Audit and Accounts Department, CAG | years behind, not itemised |
 
-```
-Budget → Approval → Tender → Contractor → Work Order → Payments →
-Geo-tagged Progress → Completion Certificate → Audit → Citizen Feedback
-```
+Full research on every level of government: [docs/data-sources.md](docs/data-sources.md).
 
-## Features
+## Refreshing the data
 
-- **Landing page** — a map-led Bengaluru front page with a city-spending pulse, accountability lead story and neighbourhood-first call to action.
-- **Onboarding** — set your location by GPS, ward number, PIN code or area; the whole app personalises to you.
-- **City feed** — an editorial public-spending briefing with sector/status filters, geographic distance, release-vs-progress indicators and plain-language summaries.
-- **Project ledger** — an evidence-first record with the full 10-stage money trail, accountability signals, budget composition, agency and contractor context, and source-document previews.
-- **Ward map** — a full-screen spatial ledger with project layers, risk-only mode and a focused record inspector.
-- **Global search** — one box across projects, departments, contractors, budgets, wards and tender numbers, plus a ⌘K / Ctrl+K command palette.
-- **Alerts** — subscribe to new projects, budget approvals, tender publication, payment release, completion and delays.
-- **Profile** — saved projects, followed areas, notification and appearance settings.
-- **Admin console** — document upload pipeline, AI-extraction review queue, department management, and analytics.
+OpenCity's portal blocks automated downloads, so the fetch step is manual:
 
-## Design & accessibility
+1. Download the newest work-order/payment CSVs and ward boundary files (see [data/raw/README.md](data/raw/README.md)).
+2. Put them in `data/raw/`.
+3. Run `npm run data`. It writes `public/data/{meta,wards,works}.json` and `data/build-report.txt`.
+4. Read the build report: every file's column mapping and every row set aside is listed.
+5. Commit `public/data/`; pushing to `main` redeploys the site.
 
-- Civic-newsroom visual system: paper and deep-ink surfaces, saffron wayfinding, editorial Newsreader headlines and compact Manrope data typography.
-- Evidence-first hierarchy, restrained square geometry, ledger rules and high-density data without generic dashboard chrome.
-- **Dark mode**, **high-contrast mode**, keyboard-first navigation, focus rings, skip links, reduced-motion support.
-- Responsive across desktop, tablet and mobile (with a mobile tab bar).
+The pipeline ([scripts/build-data.mjs](scripts/build-data.mjs)) detects column names, groups bill instalments by job number, skips summary rows, files office-code wards as city-wide, drops byte-identical duplicate files, fixes boundary files with lat/lon transposed, records the SHA-256 of every input, and keeps a file+line pointer on every bill.
 
-## Tech stack
+Optional: `data/sources.json` overrides a file's title, URL, licence, FY, regime or retrieval date, keyed by filename.
 
-- **React 18** + **TypeScript**
-- **Vite** build tooling
-- **Tailwind CSS** design system
-- **React Router** (hash routing for static hosting)
-- No external map/UI runtime dependencies — the map and icon set are hand-built SVG.
+## What the site does
+
+- **Front page** — totals, latest entries, the ward map, and the ten stages of a public rupee with what is on record today.
+- **Ledger** — every work, newest bill first; filter by scope (city / my ward / watched), sector, year, and automated checks. Filters live in the URL.
+- **Entry** — one work: facts, payments against the work-order amount, the ten-stage trail, the source file, lines and hash, related works.
+- **Map** — ward choropleth of money paid, with a ward panel and a keyboard-accessible ward list.
+- **Search** — wards, contractors, job numbers and work descriptions; also Ctrl+K anywhere.
+- **Your ward** — by browser location (matched to ward boundaries on the device), ward number, or ward name.
+- **Watchlist** — your ward, watched wards, kept entries, and their latest bills. Stored on the device only.
+- **Data desk** — source files, hashes, rows set aside, column mappings, coverage of each stage.
+
+⚑ checks are automated patterns (payments above the work-order amount; two bills with the same amount on the same date). They are questions to ask, not findings. Sectors are keyword-based and approximate.
+
+## Design
+
+A modern *bahi-khata* — the red-bound Indian account ledger: handmade-paper and iron-gall-ink palette with one sindoor-red accent, EB Garamond for prose, IBM Plex Mono for figures and labels, a Kannada seal (ಜನ ಖರ್ಚು), double ledger rules and red margin lines. No shadows, gradients or rounded cards.
+
+Accessibility: dark paper, high contrast, keyboard navigation with visible focus, skip link, reduced motion, and a list alternative to the map.
 
 ## Run locally
 
 ```bash
 npm install
-npm run dev      # http://localhost:5183
-```
-
-Build for production:
-
-```bash
-npm run build    # outputs to dist/
-npm run preview  # preview the production build
+npm run data     # build public/data from data/raw
+npm run dev      # http://localhost:5183/jankharch/
+npm run build    # typecheck + production build
 ```
 
 ## Deployment
 
-Pushing to `main` triggers a GitHub Actions workflow ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)) that builds the app and publishes `dist/` to GitHub Pages.
-
-The Vite `base` is set to `/jankharch/` for project-page hosting. If you fork under a different repo name, build with `BASE_PATH=/your-repo/ npm run build`.
+Pushing to `main` runs [.github/workflows/deploy.yml](.github/workflows/deploy.yml), which builds the site (including the committed `public/data/`) and publishes it to GitHub Pages. The Vite `base` is `/jankharch/`; build with `BASE_PATH=/other/` for another repo name.
 
 ---
 
-*All data shown is illustrative demo data, not live government records.*
+*Independent and unofficial. Figures are reproduced from published records and should be checked against the source files linked on each entry.*

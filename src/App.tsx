@@ -1,27 +1,30 @@
 import { useEffect } from "react";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { MobileTabBar, Navbar, Toast } from "./components/Shell";
 import { SearchPalette } from "./components/SearchPalette";
 import Landing from "./pages/Landing";
-import Onboarding from "./pages/Onboarding";
-import Feed from "./pages/Feed";
-import ProjectDetail from "./pages/ProjectDetail";
+import Ledger from "./pages/Ledger";
+import WorkPage from "./pages/WorkPage";
 import MapPage from "./pages/MapPage";
 import SearchPage from "./pages/SearchPage";
-import Notifications from "./pages/Notifications";
-import Profile from "./pages/Profile";
-import Admin from "./pages/Admin";
+import WardPick from "./pages/WardPick";
+import Watchlist from "./pages/Watchlist";
+import DataDesk from "./pages/DataDesk";
+
+function LegacyWork() {
+  const { id = "" } = useParams();
+  return <Navigate to={`/work/${id}`} replace />;
+}
 
 export default function App() {
   const { pathname } = useLocation();
 
-  // Scroll to top on navigation for a clean page transition
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   }, [pathname]);
 
   return (
-    <div className="grain min-h-screen">
+    <div className="min-h-screen">
       <a
         href="#main"
         onClick={(e) => {
@@ -31,25 +34,30 @@ export default function App() {
           el?.scrollIntoView();
           el?.focus();
         }}
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-royal-600 focus:px-4 focus:py-2 focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:bg-ink focus:px-4 focus:py-2 focus:font-mono focus:text-[12px] focus:uppercase focus:tracking-[0.12em] focus:text-paper"
       >
         Skip to content
       </a>
       <Navbar />
-      <main id="main" tabIndex={-1} className="pb-20 pt-[98px] outline-none md:pb-0">
-        {/* key remounts the routed page so the enter animation plays per navigation */}
+      <main id="main" tabIndex={-1} className="pb-20 pt-[84px] outline-none md:pb-0">
         <div key={pathname} className="page-enter">
           <Routes>
             <Route path="/" element={<Landing />} />
-            <Route path="/onboarding" element={<Onboarding />} />
-            <Route path="/feed" element={<Feed />} />
-            <Route path="/project/:id" element={<ProjectDetail />} />
+            <Route path="/ledger" element={<Ledger />} />
+            <Route path="/work/:id" element={<WorkPage />} />
             <Route path="/map" element={<MapPage />} />
             <Route path="/search" element={<SearchPage />} />
-            <Route path="/notifications" element={<Notifications />} />
-            <Route path="/profile" element={<Profile />} />
-            <Route path="/admin" element={<Admin />} />
-            <Route path="*" element={<Landing />} />
+            <Route path="/ward" element={<WardPick />} />
+            <Route path="/watchlist" element={<Watchlist />} />
+            <Route path="/data" element={<DataDesk />} />
+            {/* earlier routes */}
+            <Route path="/feed" element={<Navigate to="/ledger" replace />} />
+            <Route path="/project/:id" element={<LegacyWork />} />
+            <Route path="/onboarding" element={<Navigate to="/ward" replace />} />
+            <Route path="/notifications" element={<Navigate to="/watchlist" replace />} />
+            <Route path="/profile" element={<Navigate to="/watchlist" replace />} />
+            <Route path="/admin" element={<Navigate to="/data" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </div>
       </main>

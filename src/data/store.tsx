@@ -1,0 +1,181 @@
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { Category, Meta, Source, Ward, Work } from "./types";
+
+export interface WardStat {
+  key: string;
+  paidRs: number;
+  works: number;
+  bills: number;
+  lastDate?: string;
+  flagged: number;
+  byCategory: Partial<Record<Category, number>>;
+  contractors: Map<string, number>;
+}
+
+export interface ContractorStat {
+  name: string;
+  paidRs: number;
+  works: number;
+  wards: Set<string>;
+  lastDate?: string;
+}
+
+export interface Dataset {
+  meta: Meta;
+  works: Work[];
+  wards: Ward[];
+  byId: Map<string, Work>;
+  wardByKey: Map<string, Ward>;
+  wardStats: Map<string, WardStat>;
+  contractors: Map<string, ContractorStat>;
+  /** regime with boundaries that carries the most money; used for the map */
+  mapRegime: string | null;
+}
+
+type State =
+  | { status: "loading" }
+  | { status: "empty" }
+  | { status: "error"; message: string }
+  | ({ status: "ready" } & Dataset);
+
+const Ctx = createContext<State>({ status: "loading" });
+
+async function getJSON<T>(name: string): Promise<T | null> {
+  const res = await fetch(`${import.meta.env.BASE_URL}data/${name}`, { cache: "no-cache" });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
+  const type = res.headers.get("content-type") ?? "";
+  // Vite's dev server answers unknown paths with index.html; treat that as missing.
+  if (type.includes("text/html")) return null;
+  return (await res.json()) as T;
+}
+
+function index(meta: Meta, works: Work[], wards: Ward[]): Dataset {
+  const byId = new Map(works.map((w) => [w.id, w]));
+  const wardByKey = new Map(wards.map((w) => [w.key, w]));
+  const wardStats = new Map<string, WardStat>();
+  const contractors = new Map<string, ContractorStat>();
+
+  for (const w of works) {
+    let s = wardStats.get(w.ward);
+    if (!s) {
+      s = { key: w.ward, paidRs: 0, works: 0, bills: 0, flagged: 0, byCategory: {}, contractors: new Map() };
+      wardStats.set(w.ward, s);
+    }
+    s.paidRs += w.paidRs;
+    s.works += 1;
+    s.bills += w.bills.length;
+    if (w.flags.length) s.flagged += 1;
+    s.byCategory[w.category] = (s.byCategory[w.category] ?? 0) + w.paidRs;
+    if (w.lastDate && (!s.lastDate || w.lastDate > s.lastDate)) s.lastDate = w.lastDate;
+    if (w.contractor) {
+      s.contractors.set(w.contractor, (s.contractors.get(w.contractor) ?? 0) + w.paidRs);
+      let c = contractors.get(w.contractor);
+      if (!c) {
+        c = { name: w.contractor, paidRs: 0, works: 0, wards: new Set() };
+        contractors.set(w.contractor, c);
+      }
+      c.paidRs += w.paidRs;
+      c.works += 1;
+      c.wards.add(w.ward);
+      if (w.lastDate && (!c.lastDate || w.lastDate > c.lastDate)) c.lastDate = w.lastDate;
+    }
+  }
+
+  const regimes = [...new Set(wards.map((w) => w.regime))];
+  let mapRegime: string | null = null;
+  let best = -1;
+  for (const r of regimes) {
+    const money = works.filter((w) => w.ward.startsWith(`${r}:`)).reduce((t, w) => t + w.paidRs, 0);
+    if (money > best) { best = money; mapRegime = r; }
+  }
+
+  return { meta, works, wards, byId, wardByKey, wardStats, contractors, mapRegime };
+}
+
+export function DataProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<State>({ status: "loading" });
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const meta = await getJSON<Meta>("meta.json");
+        if (!meta) { if (alive) setState({ status: "empty" }); return; }
+        const [works, wards] = await Promise.all([getJSON<Work[]>("works.json"), getJSON<Ward[]>("wards.json")]);
+        if (!alive) return;
+        if (!works?.length) { setState({ status: "empty" }); return; }
+        setState({ status: "ready", ...index(meta, works, wards ?? []) });
+      } catch (e) {
+        if (alive) setState({ status: "error", message: e instanceof Error ? e.message : String(e) });
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  return <Ctx.Provider value={state}>{children}</Ctx.Provider>;
+}
+
+export function useData(): State {
+  return useContext(Ctx);
+}
+
+// ---------------------------------------------------------------- helpers
+
+export function regimeLabel(regime: string): string {
+  if (regime === "common") return "city-wide file";
+  if (/^\d+$/.test(regime)) return `${regime}-ward map`;
+  return "ward map unknown";
+}
+
+/** "Ward 112 · Domlur" — falls back to the number when no boundary file names it. */
+export function wardName(ds: Dataset, key: string): string {
+  if (key === "common") return "City-wide";
+  const ward = ds.wardByKey.get(key);
+  const no = key.split(":")[1];
+  return ward ? `Ward ${no} · ${ward.name}` : `Ward ${no}`;
+}
+
+export function wardRegime(key: string): string {
+  return key === "common" ? "common" : key.split(":")[0];
+}
+
+export function sourceOf(ds: Dataset, idx: number): Source | undefined {
+  return ds.meta.sources[idx];
+}
+
+export function search(ds: Dataset, q: string, limit = 30) {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return { wards: [], contractors: [], works: [] as Work[] };
+  const wardNo = needle.match(/^(?:ward\s*)?(\d{1,3})$/)?.[1];
+
+  const wards = [...ds.wardStats.keys()]
+    .filter((key) => key !== "common")
+    .filter((key) => {
+      if (wardNo) return key.split(":")[1] === wardNo;
+      return wardName(ds, key).toLowerCase().includes(needle);
+    })
+    .slice(0, 8);
+
+  const contractors = [...ds.contractors.values()]
+    .filter((c) => c.name.toLowerCase().includes(needle))
+    .sort((a, b) => b.paidRs - a.paidRs)
+    .slice(0, 8);
+
+  const works: Work[] = [];
+  for (const w of ds.works) {
+    if (works.length >= limit) break;
+    if (
+      w.desc.toLowerCase().includes(needle) ||
+      w.job?.toLowerCase().includes(needle) ||
+      w.wo?.toLowerCase().includes(needle) ||
+      w.contractor?.toLowerCase().includes(needle)
+    ) works.push(w);
+  }
+  return { wards, contractors, works };
+}
+
+export function useDataset(): Dataset | null {
+  const s = useData();
+  return useMemo(() => (s.status === "ready" ? s : null), [s]);
+}

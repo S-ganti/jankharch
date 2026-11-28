@@ -1,36 +1,17 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
-import { AREAS, type Area } from "../data/mock";
-
-export interface NotificationPrefs {
-  newProjects: boolean;
-  budgetApprovals: boolean;
-  tenderPublication: boolean;
-  paymentRelease: boolean;
-  projectCompletion: boolean;
-  projectDelays: boolean;
-}
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 interface AppState {
   dark: boolean;
   toggleDark: () => void;
   highContrast: boolean;
   toggleContrast: () => void;
-  location: Area | null;
-  setLocation: (a: Area | null) => void;
+  /** ward key, e.g. "198:112" */
+  homeWard: string | null;
+  setHomeWard: (key: string | null) => void;
   saved: string[];
   toggleSaved: (id: string) => void;
-  followedAreas: string[];
-  toggleFollowArea: (name: string) => void;
-  prefs: NotificationPrefs;
-  setPref: (k: keyof NotificationPrefs, v: boolean) => void;
+  followed: string[];
+  toggleFollow: (key: string, label?: string) => void;
   toast: string | null;
   showToast: (msg: string) => void;
   paletteOpen: boolean;
@@ -38,6 +19,9 @@ interface AppState {
 }
 
 const Ctx = createContext<AppState | null>(null);
+
+// v2 keys: the mock-data era stored area names that no longer mean anything.
+const K = { home: "jk2-home", saved: "jk2-saved", followed: "jk2-followed" };
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -48,39 +32,31 @@ function load<T>(key: string, fallback: T): T {
   }
 }
 
+function store(key: string, value: unknown) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ }
+}
+
 export function AppStateProvider({ children }: { children: ReactNode }) {
-  const [dark, setDark] = useState(() =>
-    document.documentElement.classList.contains("dark"),
-  );
-  const [highContrast, setHighContrast] = useState(
-    () => document.documentElement.getAttribute("data-contrast") === "high",
-  );
-  const [location, setLocationState] = useState<Area | null>(() => {
-    const name = load<string | null>("jk-location", null);
-    return AREAS.find((a) => a.name === name) ?? null;
-  });
-  const [saved, setSaved] = useState<string[]>(() => load("jk-saved", []));
-  const [followedAreas, setFollowed] = useState<string[]>(() =>
-    load("jk-followed", []),
-  );
-  const [prefs, setPrefs] = useState<NotificationPrefs>(() =>
-    load("jk-prefs", {
-      newProjects: true,
-      budgetApprovals: true,
-      tenderPublication: false,
-      paymentRelease: true,
-      projectCompletion: true,
-      projectDelays: true,
-    }),
-  );
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
+  const [highContrast, setHighContrast] = useState(() => document.documentElement.getAttribute("data-contrast") === "high");
+  const [homeWard, setHome] = useState<string | null>(() => load(K.home, null));
+  const [saved, setSaved] = useState<string[]>(() => load(K.saved, []));
+  const [followed, setFollowed] = useState<string[]>(() => load(K.followed, []));
   const [toast, setToast] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const toastTimer = useRef<number>();
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2600);
+  }, []);
 
   const toggleDark = useCallback(() => {
     setDark((d) => {
       const next = !d;
       document.documentElement.classList.toggle("dark", next);
-      localStorage.setItem("jk-theme", next ? "dark" : "light");
+      try { localStorage.setItem("jk-theme", next ? "dark" : "light"); } catch { /* ignore */ }
       return next;
     });
   }, []);
@@ -90,55 +66,36 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const next = !c;
       if (next) document.documentElement.setAttribute("data-contrast", "high");
       else document.documentElement.removeAttribute("data-contrast");
-      localStorage.setItem("jk-contrast", next ? "high" : "normal");
+      try { localStorage.setItem("jk-contrast", next ? "high" : "normal"); } catch { /* ignore */ }
       return next;
     });
   }, []);
 
-  const setLocation = useCallback((a: Area | null) => {
-    setLocationState(a);
-    localStorage.setItem("jk-location", JSON.stringify(a?.name ?? null));
+  const setHomeWard = useCallback((key: string | null) => {
+    setHome(key);
+    store(K.home, key);
   }, []);
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    window.clearTimeout((showToast as any)._t);
-    (showToast as any)._t = window.setTimeout(() => setToast(null), 2600);
-  }, []);
-
-  const toggleSaved = useCallback(
-    (id: string) => {
-      setSaved((s) => {
-        const next = s.includes(id) ? s.filter((x) => x !== id) : [...s, id];
-        localStorage.setItem("jk-saved", JSON.stringify(next));
-        showToast(s.includes(id) ? "Removed from saved" : "Saved to your profile");
-        return next;
-      });
-    },
-    [showToast],
-  );
-
-  const toggleFollowArea = useCallback(
-    (name: string) => {
-      setFollowed((s) => {
-        const next = s.includes(name) ? s.filter((x) => x !== name) : [...s, name];
-        localStorage.setItem("jk-followed", JSON.stringify(next));
-        showToast(s.includes(name) ? `Unfollowed ${name}` : `Following ${name}`);
-        return next;
-      });
-    },
-    [showToast],
-  );
-
-  const setPref = useCallback((k: keyof NotificationPrefs, v: boolean) => {
-    setPrefs((p) => {
-      const next = { ...p, [k]: v };
-      localStorage.setItem("jk-prefs", JSON.stringify(next));
+  const toggleSaved = useCallback((id: string) => {
+    setSaved((s) => {
+      const had = s.includes(id);
+      const next = had ? s.filter((x) => x !== id) : [...s, id];
+      store(K.saved, next);
+      showToast(had ? "Removed from your watchlist" : "Entry kept in your watchlist");
       return next;
     });
-  }, []);
+  }, [showToast]);
 
-  // Global ⌘K / Ctrl+K
+  const toggleFollow = useCallback((key: string, label?: string) => {
+    setFollowed((s) => {
+      const had = s.includes(key);
+      const next = had ? s.filter((x) => x !== key) : [...s, key];
+      store(K.followed, next);
+      showToast(had ? `Stopped watching ${label ?? "ward"}` : `Watching ${label ?? "ward"}`);
+      return next;
+    });
+  }, [showToast]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -152,26 +109,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({
-      dark,
-      toggleDark,
-      highContrast,
-      toggleContrast,
-      location,
-      setLocation,
-      saved,
-      toggleSaved,
-      followedAreas,
-      toggleFollowArea,
-      prefs,
-      setPref,
-      toast,
-      showToast,
-      paletteOpen,
-      setPaletteOpen,
-    }),
-    [dark, highContrast, location, saved, followedAreas, prefs, toast, paletteOpen,
-     toggleDark, toggleContrast, setLocation, toggleSaved, toggleFollowArea, setPref, showToast],
+    () => ({ dark, toggleDark, highContrast, toggleContrast, homeWard, setHomeWard, saved, toggleSaved, followed, toggleFollow, toast, showToast, paletteOpen, setPaletteOpen }),
+    [dark, toggleDark, highContrast, toggleContrast, homeWard, setHomeWard, saved, toggleSaved, followed, toggleFollow, toast, showToast, paletteOpen],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
