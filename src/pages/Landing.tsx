@@ -1,9 +1,8 @@
 import { Link } from "react-router-dom";
+import { Bar, BriefRow, Finding, Gate, duration, per100 } from "../components/insight";
 import { Footer } from "../components/Shell";
-import { Figure, Folio, Seal, SectionHead, WithData } from "../components/ui";
-import { WardMap } from "../components/WardMap";
-import { LedgerHead, WorkRow } from "../components/WorkRow";
-import { useDataset, type Dataset } from "../data/store";
+import { Folio, Seal, SectionHead } from "../components/ui";
+import { useBrief, type Brief } from "../data/store";
 import { inr, roman } from "../lib/format";
 
 const STAGES: [string, "live" | "pending" | "closed"][] = [
@@ -18,85 +17,147 @@ const STAGES: [string, "live" | "pending" | "closed"][] = [
   ["Audit", "closed"],
   ["Citizen feedback", "pending"],
 ];
+const STATUS_TEXT = { live: "Published", pending: "Published elsewhere, not yet linked", closed: "Not published as data" };
 
-const STATUS_TEXT = { live: "In the ledger", pending: "Next to link", closed: "Not published" };
+/** "April 2022" from "2022-23" */
+const fyStart = (fy: string) => `April ${fy.slice(0, 4)}`;
+const fyEnd = (fy: string) => `March ${Number(fy.slice(0, 4)) + 1}`;
 
 export default function Landing() {
-  const ds = useDataset();
+  const b = useBrief();
   return (
     <>
-      <section className="mx-auto max-w-page px-5 pb-16 pt-14 sm:px-8 sm:pt-20">
+      <Gate s={b} rows={10}>{b.status === "ready" && <Front b={b} />}</Gate>
+      <Footer />
+    </>
+  );
+}
+
+function Front({ b }: { b: Brief }) {
+  const { city: c, fys } = b.summary;
+  const first = fys[0], last = fys[fys.length - 1];
+  const catMax = c.byCategory[0]?.paidRs ?? 1;
+  const fyMax = Math.max(...c.byFy.map((y) => y.paidRs));
+  const waitMax = Math.max(...c.wait.buckets.map((x) => x.bills));
+  const longWait = c.wait.buckets.filter((x) => /year/.test(x.label)).reduce((t, x) => t + x.share, 0);
+  const agencyInTop = c.contractorsTop.some((x) => /^KRIDL\b/i.test(x.name));
+
+  return (
+    <>
+      {/* ---- the one number */}
+      <section className="mx-auto max-w-page px-5 pb-14 pt-12 sm:px-8 sm:pt-16">
         <div className="grid items-start gap-10 lg:grid-cols-[1fr_auto]">
           <div>
-            <Folio className="animate-ink">Folio I · Bengaluru · {ds ? ds.meta.fys.join(", ") : "public works"}</Folio>
-            <h1 className="animate-ink mt-6 max-w-4xl text-[52px] font-normal leading-[0.98] tracking-[-0.03em] sm:text-[84px] lg:text-[104px]" style={{ animationDelay: "60ms" }}>
-              Every rupee,<br />
-              <em className="text-sindoor">entered</em> in the<br />
-              public ledger.
+            <Folio className="animate-ink">Bengaluru · public works · {fyStart(first)} to {fyEnd(last)}</Folio>
+            <h1 className="animate-ink mt-6 text-[64px] font-normal leading-[0.95] tracking-[-0.035em] sm:text-[104px] lg:text-[128px]" style={{ animationDelay: "60ms" }}>
+              {inr(c.paidRs).replace(" Cr", "")}<span className="text-[0.45em] tracking-[-0.01em] text-ink2"> crore</span>
             </h1>
-            <p className="animate-ink mt-8 max-w-measure text-[20px] leading-relaxed text-ink2" style={{ animationDelay: "120ms" }}>
-              The city's published work orders and payments, copied line by line from the record, arranged ward by ward, and traced back to the file each figure came from.
+            <p className="animate-ink mt-6 max-w-[44rem] text-[21px] leading-relaxed sm:text-[24px]" style={{ animationDelay: "120ms" }}>
+              is what Bengaluru's own payment records show the city paid for <strong className="font-medium">{c.works.toLocaleString("en-IN")} public works</strong>, roads, drains, streetlights, parks and buildings, between {fyStart(first)} and {fyEnd(last)}.
+              <span className="text-ink2"> Here is where it went, who was paid, and what is still not published.</span>
             </p>
             <div className="animate-ink mt-9 flex flex-wrap items-center gap-x-6 gap-y-3" style={{ animationDelay: "180ms" }}>
-              <Link to="/ward" className="btn-ink">Find my ward</Link>
-              <Link to="/ledger" className="link font-mono text-[12px] uppercase tracking-[0.12em]">Open the ledger →</Link>
+              <Link to="/ward" className="btn-ink">See what was spent in my ward</Link>
+              <a href="#findings" className="btn-line">What the records show</a>
+              <Link to="/search" className="link font-mono text-[12px] uppercase tracking-[0.12em]">Search a road or contractor →</Link>
             </div>
           </div>
           <Seal size={190} animate className="hidden justify-self-end lg:block" />
         </div>
       </section>
 
-      <WithData>{ds && <Front ds={ds} />}</WithData>
-      <Footer />
-    </>
-  );
-}
+      {/* ---- findings */}
+      <section id="findings" className="mx-auto max-w-page scroll-mt-28 px-5 sm:px-8" aria-labelledby="findings-h">
+        <SectionHead mark="I" id="findings-h" title="What the records show" aside={`${c.bills.toLocaleString("en-IN")} bills · ${c.contractors.toLocaleString("en-IN")} payees`} />
 
-function Front({ ds }: { ds: Dataset }) {
-  const t = ds.meta.totals;
-  const mapWards = ds.mapRegime ? ds.wards.filter((w) => w.regime === ds.mapRegime) : [];
-  const flagged = ds.works.filter((w) => w.flags.length).length;
+        <div className="mt-10 space-y-20">
+          <Finding
+            mark="01" id="f-what"
+            claim={<>Roads and drains take most of the money: <span className="text-sindoor">{per100(c.byCategory.filter((x) => /Road|Drain/.test(x.category)).reduce((t, x) => t + x.share, 0))}</span>.</>}
+            how={`Each work is sorted by words in its description (a road, a drain, a streetlight). Works that name both a road and a drain are counted together. ${per100(c.byCategory.find((x) => x.category === "Other")?.share ?? 0)} went to works whose description fits no kind.`}
+            more={<Link to="/ledger" className="link">Browse works by kind →</Link>}
+          >
+            {c.byCategory.map((x) => (
+              <Bar key={x.category} label={x.category} value={x.paidRs} max={catMax} figure={inr(x.paidRs)} note={`${x.share}% · ${x.works.toLocaleString("en-IN")} works`} to={`/ledger?cat=${encodeURIComponent(x.category)}`} accent={/Road|Drain/.test(x.category)} />
+            ))}
+          </Finding>
 
-  return (
-    <>
-      <section className="mx-auto max-w-page px-5 sm:px-8" aria-label="Totals in the ledger">
-        <dl className="rule-double grid grid-cols-2 gap-x-6 gap-y-8 pt-6 md:grid-cols-4">
-          <Figure label="Paid out, as recorded" value={inr(t.paidRs)} note={`${t.bills.toLocaleString("en-IN")} bill instalments`} />
-          <Figure label="Works" value={t.works.toLocaleString("en-IN")} note={(() => {
-            const maps = new Set(ds.works.map((w) => w.ward.split(":")[0]).filter((r) => r !== "common")).size;
-            return maps > 1 ? `${t.wards} ward numbers across ${maps} ward maps, plus city-wide` : `across ${t.wards} wards`;
-          })()} />
-          <Figure label="Contractors paid" value={t.contractors.toLocaleString("en-IN")} note="named in the files" />
-          <Figure label="Raised for checking" value={flagged.toLocaleString("en-IN")} note={<Link to="/ledger?flags=1" className="link">see which</Link>} accent />
-        </dl>
-      </section>
+          <Finding
+            mark="02" id="f-wait"
+            claim={<>Contractors' bills wait a long time to be paid. The typical bill waited <span className="text-sindoor">{duration(c.wait.medianDays)}</span>, and {Math.round(longWait)} in 100 waited more than a year.</>}
+            how={`The time between the date a bill was entered in the bill register and the date the money was sent (RTGS). ${c.wait.bills.toLocaleString("en-IN")} of ${c.wait.of.toLocaleString("en-IN")} bills carry both dates. Long waits mean the city owes money for work it has accepted; they do not by themselves show anything improper.`}
+          >
+            {c.wait.buckets.map((x) => (
+              <Bar key={x.label} label={x.label} value={x.bills} max={waitMax} figure={`${x.share}%`} note={`${x.bills.toLocaleString("en-IN")} bills`} accent={/year/.test(x.label)} />
+            ))}
+            <p className="folio mt-6">Typical wait, by year of payment</p>
+            <div className="mt-2 grid grid-cols-2 gap-px bg-rule sm:grid-cols-4">
+              {c.byFy.map((y) => (
+                <div key={y.fy} className="bg-paper p-3">
+                  <p className="folio">FY {y.fy}</p>
+                  <p className="num mt-1 text-[18px]">{duration(y.medianWaitDays)}</p>
+                </div>
+              ))}
+            </div>
+          </Finding>
 
-      <section className="mx-auto mt-24 max-w-page px-5 sm:px-8" aria-labelledby="latest">
-        <SectionHead mark="I" id="latest" title="Latest entries" aside={<Link to="/ledger" className="link">the full ledger →</Link>} />
-        <div className="mt-6">
-          <LedgerHead />
-          <div className="stagger">
-            {ds.works.slice(0, 8).map((w) => <WorkRow key={w.id} work={w} ds={ds} />)}
-          </div>
+          <Finding
+            mark="03" id="f-who"
+            claim={<>A small group is paid most of the money: <span className="text-sindoor">{c.concentration.halfBy} payees</span> received half of it, out of {c.concentration.total.toLocaleString("en-IN")}.</>}
+            how={<>Names as printed in the payment files, which cut them off at about 20 letters; one firm may appear under slightly different spellings. {agencyInTop && "Some payees are public agencies, not private firms: KRIDL is a Karnataka government company. "}Being paid a lot is not wrongdoing; large works go to large firms.</>}
+            more={<Link to="/search" className="link">Look up any contractor →</Link>}
+          >
+            {c.contractorsTop.slice(0, 10).map((x, i) => (
+              <Bar key={x.name} label={<><span className="num mr-2 text-[12px] text-ink3">{i + 1}</span>{x.name}</>} value={x.paidRs} max={c.contractorsTop[0].paidRs} figure={inr(x.paidRs)} note={`${x.works} works · ${x.wards ? `${x.wards} ward${x.wards === 1 ? "" : "s"}` : "city-wide only"} · ${x.share}% of all`} to={`/search?q=${encodeURIComponent(x.name)}`} />
+            ))}
+            <p className="mt-4 text-[15px] text-ink2">The top 10 received {c.concentration.top10Share}% of all money paid; the top 100 received {c.concentration.top100Share}%.</p>
+          </Finding>
+
+          <Finding
+            mark="04" id="f-wide"
+            claim={<><span className="text-sindoor">{per100(c.cityWide.share)}</span> was booked to city-wide offices, not to any ward.</>}
+            how="Big projects, flyovers, lakes, major roads, are paid through zone and head-office accounts instead of a ward. They appear under 'City-wide', so a ward's total understates what was spent around it."
+          >
+            <Bar label="City-wide works" value={c.cityWide.paidRs} max={c.paidRs} figure={inr(c.cityWide.paidRs)} note={`${c.cityWide.works.toLocaleString("en-IN")} works`} accent />
+            <Bar label="Ward works" value={c.paidRs - c.cityWide.paidRs} max={c.paidRs} figure={inr(c.paidRs - c.cityWide.paidRs)} note={`${(c.works - c.cityWide.works).toLocaleString("en-IN")} works`} />
+            <p className="folio mt-8">The largest single works</p>
+            <div className="mt-2">{c.biggest.slice(0, 5).map((w) => <BriefRow key={w.id} w={w} ward={w.wardLabel} />)}</div>
+          </Finding>
+
+          <Finding
+            mark="05" id="f-years"
+            claim="Year by year, as published."
+            how="Each year rests on the files the city has released for it. Some years come as one file, later years as several (one per ward map), so compare years with care: a lower year may be a smaller release, not less spending."
+          >
+            {c.byFy.map((y) => (
+              <Bar key={y.fy} label={`FY ${y.fy}`} value={y.paidRs} max={fyMax} figure={inr(y.paidRs)} note={`${y.works.toLocaleString("en-IN")} works · ${y.files} file${y.files === 1 ? "" : "s"}`} to={`/ledger?fy=${y.fy}`} />
+            ))}
+          </Finding>
         </div>
       </section>
 
-      {mapWards.length > 0 && (
-        <section className="mx-auto mt-24 max-w-page px-5 sm:px-8" aria-labelledby="map">
-          <SectionHead mark="II" id="map" title="Where it was paid" aside={<Link to="/map" className="link">open the map →</Link>} />
-          <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_300px]">
-            <WardMap wards={mapWards} value={(k) => ds.wardStats.get(k)?.paidRs} className="h-[460px] sm:h-[560px]" interactive={false} />
-            <div className="space-y-4">
-              <p className="text-[18px] leading-relaxed text-ink2">Each ward is shaded by the money the published bills record as paid there. Unshaded wards have no records in these files, which is not the same as no spending.</p>
-              <p className="folio">Boundaries: {ds.mapRegime}-ward map</p>
-            </div>
+      {/* ---- your ward */}
+      <section className="mx-auto mt-24 max-w-page px-5 sm:px-8" aria-labelledby="yours">
+        <div className="grid gap-8 border-2 border-ink p-6 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-center">
+          <div>
+            <p className="folio">Your ward</p>
+            <h2 id="yours" className="mt-3 text-[34px] leading-tight sm:text-[44px]">What was spent where you live?</h2>
+            <p className="mt-4 max-w-measure text-[18px] text-ink2">
+              Find your ward by location, number or name. You get a one-page report card: the money recorded, what it was spent on, the largest works and who was paid, compared with other wards.
+            </p>
           </div>
-        </section>
-      )}
+          <Link to="/ward" className="btn-ink justify-self-start">Find my ward</Link>
+        </div>
+      </section>
 
+      {/* ---- what is missing */}
       <section className="mx-auto mt-24 max-w-page px-5 sm:px-8" aria-labelledby="trail">
-        <SectionHead mark="III" id="trail" title="The ten entries of a public rupee" aside="what is in the ledger today" />
-        <ol className="mt-6 grid gap-px border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-5">
+        <SectionHead mark="II" id="trail" title="What the city does not publish" aside="the ten steps of a public rupee" />
+        <p className="mt-5 max-w-measure text-[19px] leading-relaxed">
+          A rupee of public works passes ten steps, from the budget to the citizen who uses the road. Only two are published as data you can count.
+          {" "}<strong className="font-medium">Not one of the {c.works.toLocaleString("en-IN")} works</strong> comes with the amount it was sanctioned for{c.gaps.noWorkOrderAmount === c.works ? "" : ` (${c.gaps.noWorkOrderAmount.toLocaleString("en-IN")} without)`}, so nobody can tell from these files how much of a work is finished or still to be paid.
+        </p>
+        <ol className="mt-8 grid gap-px border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-5">
           {STAGES.map(([name, status], i) => (
             <li key={name} className="bg-paper p-5">
               <span className={`num text-[13px] ${status === "live" ? "text-sindoor" : "text-ink3"}`}>{roman(i + 1)}</span>
@@ -105,9 +166,7 @@ function Front({ ds }: { ds: Dataset }) {
             </li>
           ))}
         </ol>
-        <p className="mt-5 max-w-measure text-[17px] text-ink2">
-          Two of the ten stages are published in machine-readable form today. The ledger shows the gaps rather than filling them. <Link to="/data" className="link">How the record is compiled.</Link>
-        </p>
+        <p className="mt-5 text-[16px] text-ink2"><Link to="/data" className="link">Where each figure comes from, and how it is checked →</Link></p>
       </section>
     </>
   );

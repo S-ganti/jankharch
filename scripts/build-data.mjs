@@ -63,7 +63,7 @@ const norm = (h) => h.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 // Column synonyms, tested in order against normalised headers.
 const COLUMNS = {
-  ward: [/^wardno$/, /^wardnumber$/, /^ward$/, /^wardid$/, /^newwardno$/, /^wardcode$/],
+  ward: [/^wardno$/, /^wardnumber$/, /^wardnum$/, /^ward$/, /^wardid$/, /^newwardno$/, /^wardcode$/],
   wardName: [/^wardname$/, /^nameofward$/],
   job: [/^jobno$/, /^jobnumber$/, /^jobcode$/, /^job$/, /^jobnum$/],
   wo: [/^workorderno$/, /^workordernumber$/, /^wono$/, /^workorder$/, /^wonumber$/],
@@ -180,8 +180,9 @@ function fyFromName(name) {
 function regimeFromName(name) {
   const s = name.toLowerCase();
   if (/common/.test(s)) return "common";
-  for (const r of ["243", "225", "198"]) if (s.includes(r)) return r;
-  return undefined;
+  // Needs the word "ward" next to the number: hashed filenames can contain "243" by chance.
+  const m = s.match(/(?:^|[^0-9])(198|225|243)[\s_-]*wards?/);
+  return m ? m[1] : undefined;
 }
 
 const clean = (s) => (s ?? "").replace(/\s+/g, " ").trim();
@@ -203,6 +204,10 @@ const CATEGORIES = [
   ["Buildings", /\bbuildings?\b|\bhalls?\b|\boffices?\b|\btoilets?\b|\bcanteens?\b|\blibrar|compound wall|\bmarkets?\b|\bsheds?\b|\bcrematori|\bburial\b/i],
 ];
 function categorise(desc) {
+  // "Improvements to roads and drains" is the commonest work order; filing it under
+  // either one alone would overstate that one. Give it its own kind.
+  const road = CATEGORIES.find(([n]) => n === "Roads")[1], drain = CATEGORIES.find(([n]) => n === "Drains")[1];
+  if (road.test(desc) && drain.test(desc)) return "Roads & drains";
   for (const [name, re] of CATEGORIES) if (re.test(desc)) return name;
   return "Other";
 }
@@ -246,13 +251,29 @@ function wardNoFromProps(props) {
     const n = parseInt(String(hit[1]), 10);
     if (Number.isFinite(n)) return n;
   }
+  // 2023 225-ward map: "proposed_ward_name_en": "3-Atturu"
+  for (const [k, v] of Object.entries(props)) {
+    const lead = /wardname/.test(norm(k)) && String(v).match(/^\s*(\d{1,3})\s*-/);
+    if (lead) return +lead[1];
+  }
   const m = String(props.name ?? props.Name ?? "").match(/\b(\d{1,3})\b/);
   return m ? +m[1] : undefined;
 }
 
+// The 2023 225-ward map publishes the assembly constituency ("150-YELAHANKA").
+function acFromProps(props) {
+  for (const [k, v] of Object.entries(props)) {
+    if (/^(assemblyconstituencynameen|assemblyconstituency|acname|acnameen|constituency)$/.test(norm(k)) && typeof v === "string" && v.trim()) {
+      const m = v.trim().match(/^(\d+)\s*-\s*(.+)$/);
+      return m ? `${m[1]} · ${m[2].replace(/\b\w+/g, (w) => w[0] + w.slice(1).toLowerCase())}` : clean(v);
+    }
+  }
+  return undefined;
+}
+
 function wardNameFromProps(props) {
   for (const [k, v] of Object.entries(props)) {
-    if (/^(wardname|name|wardnamee|wardnameen|wardname_en)$/.test(norm(k)) && typeof v === "string" && /[a-z]/i.test(v)) {
+    if (/^(wardname|name|nameen|wardnamee|wardnameen|wardname_en)$/.test(norm(k)) && typeof v === "string" && /[a-z]/i.test(v)) {
       return clean(v.replace(/^\d+\s*[-.:]?\s*/, ""));
     }
   }
@@ -307,6 +328,170 @@ function simplifyOpen(ring, tol) {
 
 const r5 = (n) => Math.round(n * 1e5) / 1e5;
 
+// ---------------------------------------------------------------- insights
+// Plain-language figures for citizens, computed once here so the front page and
+// ward report cards load a small file instead of the whole ledger.
+
+const DAY = 86400000;
+const median = (xs) => {
+  if (!xs.length) return undefined;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : Math.round((s[m - 1] + s[m]) / 2);
+};
+const pct = (part, whole) => (whole ? Math.round((part / whole) * 1000) / 10 : 0);
+
+function inRings(rings, x, y) {
+  let inside = false;
+  for (const r of rings) {
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [xi, yi] = r[i], [xj, yj] = r[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+  }
+  return inside;
+}
+function centroidOf(rings) {
+  // Area-weighted centroid of the largest ring (good enough to find the overlapping ward).
+  const r = rings.reduce((a, b) => (b.length > a.length ? b : a));
+  let A = 0, cx = 0, cy = 0;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const f = r[j][0] * r[i][1] - r[i][0] * r[j][1];
+    A += f; cx += (r[j][0] + r[i][0]) * f; cy += (r[j][1] + r[i][1]) * f;
+  }
+  return A ? [cx / (3 * A), cy / (3 * A)] : r[0];
+}
+
+// Days between a bill being registered and being paid; null when either is missing.
+const waitDays = (b) => (b.billDate && b.date ? Math.round((Date.parse(b.date) - Date.parse(b.billDate)) / DAY) : null);
+const WAIT_BUCKETS = [[0, 30, "under a month"], [31, 182, "1 to 6 months"], [183, 365, "6 to 12 months"], [366, 730, "1 to 2 years"], [731, Infinity, "over 2 years"]];
+
+function writeInsights(list, wards, sources) {
+  const fys = [...new Set(list.map((w) => w.fy))].filter((f) => /^\d{4}-\d{2}$/.test(f)).sort();
+  const sum = (xs, f) => xs.reduce((t, x) => t + (f(x) ?? 0), 0);
+  const bills = list.flatMap((w) => w.bills);
+  const paidRs = sum(list, (w) => w.paidRs);
+
+  // ---- year by year, with how many source files each year rests on
+  const byFy = fys.map((fy) => {
+    const ws = list.filter((w) => w.fy === fy);
+    const bs = ws.flatMap((w) => w.bills);
+    const waits = bs.map(waitDays).filter((d) => d != null && d >= 0);
+    return {
+      fy, paidRs: sum(ws, (w) => w.paidRs), works: ws.length, bills: bs.length,
+      files: sources.filter((s) => s.kind === "works" && s.fy === fy).length,
+      medianWaitDays: median(waits),
+    };
+  });
+
+  // ---- what it was spent on
+  const cats = {};
+  for (const w of list) { const c = (cats[w.category] ??= { paidRs: 0, works: 0 }); c.paidRs += w.paidRs; c.works++; }
+  const byCategory = Object.entries(cats).map(([category, v]) => ({ category, ...v, share: pct(v.paidRs, paidRs) })).sort((a, b) => b.paidRs - a.paidRs);
+
+  // ---- who was paid
+  const ctr = new Map();
+  for (const w of list) {
+    if (!w.contractor) continue;
+    const c = ctr.get(w.contractor) ?? { name: w.contractor, paidRs: 0, works: 0, wards: new Set() };
+    c.paidRs += w.paidRs; c.works++; if (w.ward !== "common") c.wards.add(w.ward);
+    ctr.set(w.contractor, c);
+  }
+  const ranked = [...ctr.values()].sort((a, b) => b.paidRs - a.paidRs);
+  const topShare = (n) => pct(sum(ranked.slice(0, n), (c) => c.paidRs), paidRs);
+  // smallest number of contractors that together received half the money
+  let acc = 0, halfBy = 0;
+  for (const c of ranked) { acc += c.paidRs; halfBy++; if (acc >= paidRs / 2) break; }
+
+  // ---- how long bills wait
+  const waits = bills.map(waitDays).filter((d) => d != null && d >= 0);
+  const waitBuckets = WAIT_BUCKETS.map(([lo, hi, label]) => {
+    const n = waits.filter((d) => d >= lo && d <= hi).length;
+    return { label, bills: n, share: pct(n, waits.length) };
+  });
+
+  const grossRs = sum(bills, (b) => b.grossRs);
+  const netRs = sum(bills, (b) => b.netRs);
+  const cityWide = list.filter((w) => w.ward === "common");
+  const byKey = new Map(wards.map((w) => [w.key, w]));
+  const wardLabel = (key) => {
+    if (key === "common") return "City-wide";
+    const [regime, no] = key.split(":");
+    const b = byKey.get(key);
+    return b && b.name !== `Ward ${no}` ? `Ward ${no} · ${b.name}` : `Ward ${no} · ${regime}-ward map`;
+  };
+  const short = (w) => ({ id: w.id, desc: w.desc.length > 140 ? w.desc.slice(0, 137) + "…" : w.desc, paidRs: w.paidRs, ward: w.ward, wardLabel: wardLabel(w.ward), contractor: w.contractor, fy: w.fy, category: w.category });
+
+  const summary = {
+    builtAt: new Date().toISOString(),
+    fys,
+    city: {
+      paidRs, grossRs, netRs, deductionRs: grossRs - netRs,
+      works: list.length, bills: bills.length, contractors: ctr.size,
+      flagged: list.filter((w) => w.flags.length).length,
+      cityWide: { paidRs: sum(cityWide, (w) => w.paidRs), works: cityWide.length, share: pct(sum(cityWide, (w) => w.paidRs), paidRs) },
+      byFy, byCategory,
+      contractorsTop: ranked.slice(0, 12).map((c) => ({ name: c.name, paidRs: c.paidRs, works: c.works, wards: c.wards.size, share: pct(c.paidRs, paidRs) })),
+      concentration: { top10Share: topShare(10), top100Share: topShare(100), halfBy, total: ranked.length },
+      wait: { bills: waits.length, of: bills.length, medianDays: median(waits), buckets: waitBuckets },
+      biggest: [...list].sort((a, b) => b.paidRs - a.paidRs).slice(0, 8).map(short),
+      latest: list.slice(0, 6).map(short),
+      gaps: {
+        noWorkOrderAmount: list.filter((w) => w.sanctionedRs == null).length,
+        noBillDate: bills.filter((b) => !b.billDate).length,
+        worksWithoutBoundary: list.filter((w) => w.ward !== "common" && !wards.some((x) => x.key === w.ward)).length,
+      },
+    },
+  };
+
+  // ---- ward report cards
+  const byWard = new Map();
+  for (const w of list) { if (w.ward === "common") continue; (byWard.get(w.ward) ?? byWard.set(w.ward, []).get(w.ward)).push(w); }
+  const cents = new Map(wards.map((w) => [w.key, centroidOf(w.rings)]));
+  const cards = {};
+  for (const [key, ws] of byWard) {
+    const regime = key.split(":")[0];
+    const b = wards.find((x) => x.key === key);
+    const wpaid = sum(ws, (w) => w.paidRs);
+    const wc = {};
+    for (const w of ws) wc[w.category] = (wc[w.category] ?? 0) + w.paidRs;
+    const wctr = new Map();
+    for (const w of ws) if (w.contractor) wctr.set(w.contractor, (wctr.get(w.contractor) ?? 0) + w.paidRs);
+    const wwaits = ws.flatMap((w) => w.bills).map(waitDays).filter((d) => d != null && d >= 0);
+    // wards on the other maps that contain this ward's centre: the same place, numbered differently
+    const c = cents.get(key);
+    const alsoIn = c ? wards.filter((x) => x.regime !== regime && inRings(x.rings, c[0], c[1])).map((x) => x.key) : [];
+    cards[key] = {
+      key, regime, no: Number(key.split(":")[1]), name: b?.name, ac: b?.ac, hasBoundary: !!b, alsoIn,
+      paidRs: wpaid, works: ws.length, bills: sum(ws, (w) => w.bills.length), flagged: ws.filter((w) => w.flags.length).length,
+      byFy: Object.fromEntries(fys.map((fy) => [fy, sum(ws.filter((w) => w.fy === fy), (w) => w.paidRs)]).filter(([, v]) => v)),
+      byCategory: Object.entries(wc).map(([category, v]) => ({ category, paidRs: v, share: pct(v, wpaid) })).sort((a, b) => b.paidRs - a.paidRs),
+      contractors: [...wctr].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, v]) => ({ name, paidRs: v, share: pct(v, wpaid) })),
+      biggest: [...ws].sort((a, b) => b.paidRs - a.paidRs).slice(0, 5).map(short),
+      medianWaitDays: median(wwaits),
+    };
+  }
+  // rank within its own ward map: wards on different maps are different places
+  for (const regime of new Set(Object.values(cards).map((c) => c.regime))) {
+    const peers = Object.values(cards).filter((c) => c.regime === regime).sort((a, b) => b.paidRs - a.paidRs);
+    const med = median(peers.map((p) => p.paidRs));
+    peers.forEach((p, i) => { p.rank = i + 1; p.peers = peers.length; p.peerMedianRs = med; });
+  }
+  // boundary wards with no records still get a card, so a citizen never hits a dead end
+  for (const w of wards) {
+    if (cards[w.key]) continue;
+    const c = cents.get(w.key);
+    cards[w.key] = {
+      key: w.key, regime: w.regime, no: w.no, name: w.name, ac: w.ac, hasBoundary: true,
+      alsoIn: c ? wards.filter((x) => x.regime !== w.regime && inRings(x.rings, c[0], c[1])).map((x) => x.key) : [],
+      paidRs: 0, works: 0, bills: 0, flagged: 0, byFy: {}, byCategory: [], contractors: [], biggest: [],
+    };
+  }
+
+  writeFileSync(join(OUT, "summary.json"), JSON.stringify(summary));
+  writeFileSync(join(OUT, "ward-cards.json"), JSON.stringify(cards));
+}
+
 // ---------------------------------------------------------------- main
 function main() {
   mkdirSync(OUT, { recursive: true });
@@ -347,7 +532,7 @@ function main() {
         if (!rings.length) continue;
         const no = wardNoFromProps(f.props);
         if (no == null) { warn("boundary-no-ward-number", "Boundary features without a readable ward number were skipped"); continue; }
-        wards.push({ key: `${regime}:${no}`, regime, no, name: wardNameFromProps(f.props) ?? `Ward ${no}`, rings });
+        wards.push({ key: `${regime}:${no}`, regime, no, name: wardNameFromProps(f.props) ?? `Ward ${no}`, ac: acFromProps(f.props), rings });
         n++;
       }
       const sourceIndex = sources.push({
@@ -375,10 +560,22 @@ function main() {
     const headers = rows[headerAt];
     const { map, unmapped } = mapHeaders(headers);
     const fileFY = info.fy ?? fyFromName(file);
-    const fileRegime = info.regime ?? regimeFromName(file);
+    let fileRegime = info.regime ?? regimeFromName(file);
+    let regimeNote;
+    if (!fileRegime && map.ward != null) {
+      // The publisher did not say which ward map the numbers belong to. Infer
+      // 198 only when every numeric ward value fits it, and say so in the output.
+      const nums = rows.slice(headerAt + 1).map((r) => clean(r[map.ward])).filter((v) => /^\d+$/.test(v)).map(Number).filter((n) => n > 0 && n < 300);
+      const wardLike = nums.filter((n) => n <= 243);
+      if (wardLike.length && wardLike.every((n) => n <= 198)) {
+        fileRegime = "198";
+        regimeNote = "Ward map inferred: the publisher does not state it, and every ward number in the file is between 1 and 198.";
+        warn("regime-inferred", "A file's ward map was inferred from its ward numbers (see the data desk)");
+      }
+    }
     const srcIdx = sources.length;
     sources.push({
-      file, kind: "works", regime: fileRegime ?? "unknown", fy: fileFY ?? "mixed", sha256, rows: 0, bytes: buf.length,
+      file, kind: "works", regime: fileRegime ?? "unknown", regimeNote, fy: fileFY ?? "mixed", sha256, rows: 0, bytes: buf.length,
       title: info.title ?? `BBMP/GBA work orders and payments${fileFY ? ` ${fileFY}` : ""}${fileRegime ? ` (${fileRegime === "common" ? "common" : fileRegime + "-ward"} file)` : ""}`,
       publisher: info.publisher ?? "OpenCity (data.opencity.in), compiled from BBMP/GBA IFMS",
       // Exact dataset page only when data/sources.json gives it; otherwise the portal search.
@@ -416,7 +613,7 @@ function main() {
       const wn = parseInt(wardRaw, 10);
       const regime = get(r, "regime") || fileRegime || "unknown";
       let office;
-      if (regime === "common") {
+      if (regime === "common" || (/^\d+$/.test(regime) && Number.isFinite(wn) && wn > Number(regime))) {
         // The common file's ward column holds division/office codes (e.g. 303, 317), not wards.
         ward = "common";
         office = wardRaw || undefined;
@@ -489,6 +686,8 @@ function main() {
     }
   }
   list.sort((a, b) => (b.lastDate ?? "").localeCompare(a.lastDate ?? "") || b.paidRs - a.paidRs);
+
+  writeInsights(list, wards, sources);
 
   const contractors = new Set(list.map((w) => w.contractor).filter(Boolean));
   const meta = {

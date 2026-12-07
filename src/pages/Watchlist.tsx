@@ -48,7 +48,7 @@ function Body({ ds }: { ds: Dataset }) {
               const s = ds.wardStats.get(k);
               return (
                 <li key={k} className="grid items-baseline gap-2 border-b border-rule py-4 sm:grid-cols-[1fr_auto_auto] sm:gap-8">
-                  <Link to={`/ledger?ward=${encodeURIComponent(k)}`} className="text-[21px] hover:text-sindoor">
+                  <Link to={`/w/${encodeURIComponent(k)}`} className="text-[21px] hover:text-sindoor">
                     {wardName(ds, k)}{k === homeWard && <span className="folio ml-3 !text-sindoor">my ward</span>}
                   </Link>
                   <span className="num text-[14px] text-ink2">{s ? `${inr(s.paidRs)} · ${s.works} works` : "no records"}</span>

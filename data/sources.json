@@ -1,0 +1,37 @@
+{
+  "5cfd015d-cc0b-4526-b6e2-e547e740345a.csv": {
+    "url": "https://data.opencity.in/dataset/4e539082-aca3-4df0-b676-dc1655cf17d2/resource/67637545-30aa-4a6c-80fa-b46bc22bdc24/download/5cfd015d-cc0b-4526-b6e2-e547e740345a.csv",
+    "retrievedAt": "2026-12-05",
+    "fy": "2024-25",
+    "regime": "198"
+  },
+  "c57cb808-16cc-4dc7-87e1-4ec55ae58dd3.csv": {
+    "url": "https://data.opencity.in/dataset/4e539082-aca3-4df0-b676-dc1655cf17d2/resource/f0606cb1-51f7-48f8-8c38-8995f790a958/download/c57cb808-16cc-4dc7-87e1-4ec55ae58dd3.csv",
+    "retrievedAt": "2026-12-05",
+    "fy": "2024-25",
+    "regime": "225"
+  },
+  "7b43174d-fa07-46f5-b27b-e7b6ccb1a4bd.csv": {
+    "url": "https://data.opencity.in/dataset/4e539082-aca3-4df0-b676-dc1655cf17d2/resource/83d27234-f87c-4a0b-a668-a58bd57b5034/download/7b43174d-fa07-46f5-b27b-e7b6ccb1a4bd.csv",
+    "retrievedAt": "2026-12-05",
+    "fy": "2024-25",
+    "regime": "243"
+  },
+  "3cd0f9a1-a899-46a8-81e4-b79834ad8408.csv": {
+    "url": "https://data.opencity.in/dataset/356bfc9c-6abe-4d16-b719-a90e265c2e28/resource/375708e4-be2e-4c35-bc12-edbacedc2ab2/download/3cd0f9a1-a899-46a8-81e4-b79834ad8408.csv",
+    "retrievedAt": "2026-12-05",
+    "fy": "2023-24",
+    "regime": "198"
+  },
+  "c1088eec-7750-4f93-954e-486bbb78d355.csv": {
+    "url": "https://data.opencity.in/dataset/57ab37f1-b93e-40be-b553-c528bfcbf12d/resource/22b046a2-9126-46e9-901b-60ac62175844/download/c1088eec-7750-4f93-954e-486bbb78d355.csv",
+    "retrievedAt": "2026-12-05",
+    "fy": "2022-23"
+  },
+  "e56d21e8-0c44-4c35-9e5d-c732f6f59c97.kml": {
+    "url": "https://data.opencity.in/dataset/87b978d1-352e-4b90-aa2c-9991e55d3425/resource/4dd58225-3ad2-4a99-9003-4e8d71e7f99f/download/e56d21e8-0c44-4c35-9e5d-c732f6f59c97.kml",
+    "retrievedAt": "2026-12-05",
+    "regime": "225",
+    "title": "BBMP Final Wards Map — 2023 (225 wards)"
+  }
+}

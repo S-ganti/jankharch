@@ -11,7 +11,14 @@ interface Hit {
   to: string;
 }
 
+// Mounted only while open: the palette searches the full ledger, which is a
+// large download, so it must not load just because the page has a header.
 export function SearchPalette() {
+  const { paletteOpen } = useApp();
+  return paletteOpen ? <PaletteInner /> : null;
+}
+
+function PaletteInner() {
   const { paletteOpen, setPaletteOpen } = useApp();
   const ds = useDataset();
   const [q, setQ] = useState("");

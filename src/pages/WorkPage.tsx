@@ -41,7 +41,7 @@ function Entry({ ds, w }: { ds: Dataset; w: Work }) {
   const pct = w.sanctionedRs ? Math.round((w.paidRs / w.sanctionedRs) * 100) : null;
 
   const facts: [string, ReactNode][] = [
-    ["Ward", w.ward === "common" ? (w.office ? `City-wide · office code ${w.office}` : "City-wide / office code") : <Link to={`/ledger?ward=${encodeURIComponent(w.ward)}`} className="link">{wardName(ds, w.ward)}</Link>],
+    ["Ward", w.ward === "common" ? (w.office ? `City-wide · office code ${w.office}` : "City-wide / office code") : <Link to={`/w/${encodeURIComponent(w.ward)}`} className="link">{wardName(ds, w.ward)}</Link>],
     ["Ward map", regimeLabel(wardRegime(w.ward))],
     ["Financial year", `FY ${w.fy}`],
     ["Job number", w.job ? <span className="num text-[15px]">{w.job}</span> : "not published"],

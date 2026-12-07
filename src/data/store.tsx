@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { Category, Meta, Source, Ward, Work } from "./types";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Category, Meta, Source, Summary, Ward, WardCard, Work } from "./types";
 
 export interface WardStat {
   key: string;
@@ -38,7 +38,7 @@ type State =
   | { status: "error"; message: string }
   | ({ status: "ready" } & Dataset);
 
-const Ctx = createContext<State>({ status: "loading" });
+
 
 async function getJSON<T>(name: string): Promise<T | null> {
   const res = await fetch(`${import.meta.env.BASE_URL}data/${name}`, { cache: "no-cache" });
@@ -93,31 +93,125 @@ function index(meta: Meta, works: Work[], wards: Ward[]): Dataset {
   return { meta, works, wards, byId, wardByKey, wardStats, contractors, mapRegime };
 }
 
+// Three loads, smallest first. The front page and ward report cards need only
+// meta + summary (a few KB). The full ledger (several MB) and the ward cards
+// load the first time a page asks for them.
+export type Brief = { meta: Meta; summary: Summary };
+type Loadable<T> = { status: "loading" } | { status: "empty" } | { status: "error"; message: string } | ({ status: "ready" } & T);
+
+type Store = {
+  brief: Loadable<Brief>;
+  full: State;
+  cards: Loadable<{ cards: Record<string, WardCard> }>;
+  bounds: Loadable<{ wards: Ward[] }>;
+  wantFull: () => void;
+  wantCards: () => void;
+  wantBounds: () => void;
+};
+
+const StoreCtx = createContext<Store | null>(null);
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
 export function DataProvider({ children }: { children: ReactNode }) {
+  const [brief, setBrief] = useState<Loadable<Brief>>({ status: "loading" });
   const [state, setState] = useState<State>({ status: "loading" });
+  const [cards, setCards] = useState<Loadable<{ cards: Record<string, WardCard> }>>({ status: "loading" });
+  const [bounds, setBounds] = useState<Loadable<{ wards: Ward[] }>>({ status: "loading" });
+  const started = useRef({ full: false, cards: false, bounds: false });
 
   useEffect(() => {
-    let alive = true;
+    (async () => {
+      try {
+        const [meta, summary] = await Promise.all([getJSON<Meta>("meta.json"), getJSON<Summary>("summary.json")]);
+        if (!meta || !summary) { setBrief({ status: "empty" }); setState({ status: "empty" }); setCards({ status: "empty" }); return; }
+        setBrief({ status: "ready", meta, summary });
+      } catch (e) {
+        setBrief({ status: "error", message: errMsg(e) });
+      }
+    })();
+  }, []);
+
+  const wantFull = useCallback(() => {
+    if (started.current.full) return;
+    started.current.full = true;
     (async () => {
       try {
         const meta = await getJSON<Meta>("meta.json");
-        if (!meta) { if (alive) setState({ status: "empty" }); return; }
+        if (!meta) { setState({ status: "empty" }); return; }
         const [works, wards] = await Promise.all([getJSON<Work[]>("works.json"), getJSON<Ward[]>("wards.json")]);
-        if (!alive) return;
         if (!works?.length) { setState({ status: "empty" }); return; }
         setState({ status: "ready", ...index(meta, works, wards ?? []) });
       } catch (e) {
-        if (alive) setState({ status: "error", message: e instanceof Error ? e.message : String(e) });
+        setState({ status: "error", message: errMsg(e) });
       }
     })();
-    return () => { alive = false; };
   }, []);
 
-  return <Ctx.Provider value={state}>{children}</Ctx.Provider>;
+  const wantCards = useCallback(() => {
+    if (started.current.cards) return;
+    started.current.cards = true;
+    (async () => {
+      try {
+        const c = await getJSON<Record<string, WardCard>>("ward-cards.json");
+        setCards(c ? { status: "ready", cards: c } : { status: "empty" });
+      } catch (e) {
+        setCards({ status: "error", message: errMsg(e) });
+      }
+    })();
+  }, []);
+
+  const wantBounds = useCallback(() => {
+    if (started.current.bounds) return;
+    started.current.bounds = true;
+    (async () => {
+      try {
+        const w = await getJSON<Ward[]>("wards.json");
+        setBounds(w?.length ? { status: "ready", wards: w } : { status: "empty" });
+      } catch (e) {
+        setBounds({ status: "error", message: errMsg(e) });
+      }
+    })();
+  }, []);
+
+  const value = useMemo(() => ({ brief, full: state, cards, bounds, wantFull, wantCards, wantBounds }), [brief, state, cards, bounds, wantFull, wantCards, wantBounds]);
+  return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }
 
+function useStore(): Store {
+  const s = useContext(StoreCtx);
+  if (!s) throw new Error("DataProvider missing");
+  return s;
+}
+
+/** The full ledger. Calling this starts the (large) download. */
 export function useData(): State {
-  return useContext(Ctx);
+  const s = useStore();
+  useEffect(() => s.wantFull(), [s]);
+  return s.full;
+}
+
+/** meta + summary only: cheap, loaded at start. */
+export function useBrief(): Loadable<Brief> {
+  return useStore().brief;
+}
+
+/** Ward report cards; starts their download on first use. */
+export function useWardCards(): Loadable<{ cards: Record<string, WardCard> }> {
+  const s = useStore();
+  useEffect(() => s.wantCards(), [s]);
+  return s.cards;
+}
+
+/** Ward boundaries only (~120 KB compressed); starts their download on first use. */
+export function useBounds(): Loadable<{ wards: Ward[] }> {
+  const s = useStore();
+  useEffect(() => s.wantBounds(), [s]);
+  return s.bounds;
+}
+
+/** Card label: "Ward 60 · Gayithri Nagar", or the map when the boundary file has no name. */
+export function cardName(c: Pick<WardCard, "no" | "name" | "regime">): string {
+  return c.name && c.name !== `Ward ${c.no}` ? `Ward ${c.no} · ${c.name}` : `Ward ${c.no} · ${c.regime}-ward map`;
 }
 
 // ---------------------------------------------------------------- helpers

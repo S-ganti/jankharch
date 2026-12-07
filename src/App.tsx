@@ -10,6 +10,8 @@ import SearchPage from "./pages/SearchPage";
 import WardPick from "./pages/WardPick";
 import Watchlist from "./pages/Watchlist";
 import DataDesk from "./pages/DataDesk";
+import Report from "./pages/Report";
+import WardReport from "./pages/WardReport";
 
 function LegacyWork() {
   const { id = "" } = useParams();
@@ -48,8 +50,10 @@ export default function App() {
             <Route path="/map" element={<MapPage />} />
             <Route path="/search" element={<SearchPage />} />
             <Route path="/ward" element={<WardPick />} />
+            <Route path="/w/:key" element={<WardReport />} />
             <Route path="/watchlist" element={<Watchlist />} />
             <Route path="/data" element={<DataDesk />} />
+            <Route path="/report" element={<Report />} />
             {/* earlier routes */}
             <Route path="/feed" element={<Navigate to="/ledger" replace />} />
             <Route path="/project/:id" element={<LegacyWork />} />

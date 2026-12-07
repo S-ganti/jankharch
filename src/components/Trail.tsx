@@ -3,6 +3,21 @@ import { sourceOf, type Dataset } from "../data/store";
 import type { Work } from "../data/types";
 import { fmtDate, inr, roman } from "../lib/format";
 
+// IFMS attachments are keyed by the official bill reference, not by an OpenCity
+// payment row. One bill may have multiple RTGS installments.
+const IFMS_EVIDENCE = {
+  "23-002919": {
+    job: "003-22-000016",
+    workOrder: "WO-000129",
+    photos: [
+      ["Before-work photos (PDF)", "https://accounts.bbmp.gov.in/vssIFMS/Files1/WB-photo1--01745384-before(6).pdf"],
+      ["Work-in-progress photos (PDF)", "https://accounts.bbmp.gov.in/vssIFMS/Files1/WB-photo2--87690149-during(5).pdf"],
+      ["After-work photos (PDF)", "https://accounts.bbmp.gov.in/vssIFMS/Files1/WB-photo3--89513777-after(8).pdf"],
+    ],
+    completion: "https://accounts.bbmp.gov.in/vssIFMS/Files1/WB-CC--85990832-compl(5).pdf",
+  },
+} as const;
+
 type Stage = {
   title: string;
   /** what fills this stage once linked */
@@ -50,6 +65,30 @@ export function Trail({ work: w, ds }: { work: Work; ds: Dataset }) {
     </ol>
   ) : undefined;
 
+  const evidence = Object.entries(IFMS_EVIDENCE).find(([, entry]) => entry.job === w.job);
+  const billEvidence = evidence ? (() => {
+    const [reference, entry] = evidence;
+    const caption = <p className="text-ink3">BBMP IFMS bill <span className="num">{reference}</span> · Work order <span className="num">{entry.workOrder}</span></p>;
+    return {
+      progress: (
+        <div className="space-y-2 text-[15px]">
+          {caption}
+          <ul className="list-disc space-y-1 pl-5">
+            {entry.photos.map(([label, url]) => <li key={url}><a className="underline" href={url}>{label}</a></li>)}
+          </ul>
+          <p>The photos show printed GPS coordinates. Embedded location metadata and capture times weren’t verified. An after-work photo shows a room interior despite the compound-wall caption. These are bill attachments, not proof of progress across the package.</p>
+        </div>
+      ),
+      completion: (
+        <div className="space-y-2 text-[15px]">
+          {caption}
+          <p><a className="underline" href={entry.completion}>Signed BBMP completion report (PDF)</a></p>
+          <p>The report records 13 June 2022 as the completion or measurement date. It’s attached to this bill and doesn’t establish completion of every site or item in the package.</p>
+        </div>
+      ),
+    };
+  })() : undefined;
+
   const stages: Stage[] = [
     { title: "Budget allocation", awaiting: "Corporation budget 2026-27 line items (published as PDF/XLSX; not yet linked)" },
     { title: "Administrative approval", awaiting: "Approval orders are not published in machine-readable form" },
@@ -57,8 +96,8 @@ export function Trail({ work: w, ds }: { work: Work; ds: Dataset }) {
     { title: "Tender awarded", awaiting: "KPPP award details — no bulk export published" },
     { title: "Work order", awaiting: "Not in this source file", body: order },
     { title: "Payments", awaiting: "No bills recorded", body: bills },
-    { title: "Geo-tagged progress", awaiting: "Site photographs and progress are not published" },
-    { title: "Completion certificate", awaiting: "Not published" },
+    { title: "Geo-tagged progress", awaiting: "No progress photos linked to this work", body: billEvidence?.progress },
+    { title: "Completion certificate", awaiting: "No completion report linked to this work", body: billEvidence?.completion },
     { title: "Audit", awaiting: "State Audit and Accounts Department reports lag by years and are not itemised" },
     { title: "Citizen feedback", awaiting: "Not yet built" },
   ];

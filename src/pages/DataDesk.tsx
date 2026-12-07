@@ -51,7 +51,7 @@ function Body({ ds }: { ds: Dataset }) {
                     <p className="num break-all text-[12px] text-ink3">{s.file}</p>
                     <a href={s.url} target="_blank" rel="noreferrer" className="link text-[14px]">{s.publisher} ↗</a>
                   </td>
-                  <td className="py-3 pr-4 text-[15px]">{s.kind === "works" ? "Work orders & bills" : "Ward boundaries"}<span className="folio block">{s.regime}</span></td>
+                  <td className="py-3 pr-4 text-[15px]">{s.kind === "works" ? "Work orders & bills" : "Ward boundaries"}<span className="folio block">{s.regime}{s.regimeNote ? " (inferred)" : ""}</span>{s.regimeNote && <span className="mt-1 block text-[13px] italic text-ink3">{s.regimeNote}</span>}</td>
                   <td className="num py-3 pr-4 text-[14px]">{s.rows.toLocaleString("en-IN")}</td>
                   <td className="num py-3 pr-4 text-[11px] text-ink3" title={s.sha256}>{s.sha256.slice(0, 20)}…</td>
                   <td className="num py-3 text-[13px]">{s.retrievedAt}</td>

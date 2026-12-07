@@ -56,7 +56,7 @@ function Body({ ds }: { ds: Dataset }) {
               <ul>
                 {r.wards.map((k) => (
                   <li key={k}>
-                    <Link to={`/ledger?ward=${encodeURIComponent(k)}`} className="flex justify-between gap-4 border-b border-rule py-3 text-[19px] hover:text-sindoor">
+                    <Link to={`/w/${encodeURIComponent(k)}`} className="flex justify-between gap-4 border-b border-rule py-3 text-[19px] hover:text-sindoor">
                       <span>{wardName(ds, k)}</span>
                       <span className="num text-[14px] text-ink2">{inr(ds.wardStats.get(k)?.paidRs)} · {ds.wardStats.get(k)?.works} works</span>
                     </Link>

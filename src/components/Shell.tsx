@@ -1,6 +1,6 @@
 import { Link, NavLink } from "react-router-dom";
 import { useApp } from "../state/AppState";
-import { useData } from "../data/store";
+import { useBrief } from "../data/store";
 import { fmtDate } from "../lib/format";
 import { Icon, type IconName } from "./icons";
 import { SealMark } from "./ui";
@@ -20,19 +20,20 @@ export function Wordmark() {
   );
 }
 
-const NAV: { to: string; label: string; icon: IconName }[] = [
-  { to: "/ledger", label: "Ledger", icon: "file" },
-  { to: "/map", label: "Map", icon: "layers" },
-  { to: "/search", label: "Search", icon: "search" },
-  { to: "/watchlist", label: "Watchlist", icon: "bookmark" },
-  { to: "/data", label: "Data desk", icon: "shield" },
+const NAV: { to: string; label: string; short: string; icon: IconName }[] = [
+  { to: "/ward", label: "My ward", short: "Ward", icon: "home" },
+  { to: "/ledger", label: "Ledger", short: "Ledger", icon: "file" },
+  { to: "/map", label: "Map", short: "Map", icon: "layers" },
+  { to: "/search", label: "Search", short: "Search", icon: "search" },
+  { to: "/watchlist", label: "Watchlist", short: "Watch", icon: "bookmark" },
+  { to: "/data", label: "Data desk", short: "Data", icon: "shield" },
 ];
 
 function SourceStrip() {
-  const s = useData();
+  const s = useBrief();
   const text =
     s.status === "ready"
-      ? `Published BBMP/GBA payment records via OpenCity · compiled ${fmtDate(s.meta.builtAt.slice(0, 10))} · not an official government site`
+      ? `Published BBMP/GBA payment records, FY ${s.summary.fys[0]} to ${s.summary.fys[s.summary.fys.length - 1]} · compiled ${fmtDate(s.meta.builtAt.slice(0, 10))} · not an official government site`
       : "Independent civic ledger · not an official government site";
   return (
     <div className="flex h-[26px] items-center justify-center border-b border-rule bg-ink px-4 text-paper">
@@ -97,7 +98,7 @@ export function Navbar() {
 export function MobileTabBar() {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-ink bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden" aria-label="Mobile">
-      <div className="grid grid-cols-5">
+      <div className="grid grid-cols-6">
         {NAV.map((n) => (
           <NavLink
             key={n.to}
@@ -108,7 +109,7 @@ export function MobileTabBar() {
               <>
                 {isActive && <span className="absolute inset-x-5 top-0 h-[2px] bg-sindoor" />}
                 <Icon name={n.icon} size={18} strokeWidth={isActive ? 2.2 : 1.7} />
-                {n.label.split(" ")[0]}
+                {n.short}
               </>
             )}
           </NavLink>

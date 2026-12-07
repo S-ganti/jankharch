@@ -114,7 +114,7 @@ function Body({ ds }: { ds: Dataset }) {
                 </>
               )}
 
-              <Link to={`/ledger?ward=${encodeURIComponent(selected)}`} className="btn-ink mt-8 w-full">Open this ward's ledger</Link>
+              <Link to={`/w/${encodeURIComponent(selected)}`} className="btn-ink mt-8 w-full">Open this ward's report card</Link>
             </div>
           ) : (
             <div>

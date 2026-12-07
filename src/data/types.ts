@@ -2,6 +2,7 @@
 
 export type Category =
   | "Roads"
+  | "Roads & drains"
   | "Drains"
   | "Water"
   | "Parks"
@@ -13,7 +14,7 @@ export type Category =
   | "Other";
 
 export const CATEGORIES: Category[] = [
-  "Roads", "Drains", "Water", "Parks", "Lighting", "Waste", "Health", "Schools", "Buildings", "Other",
+  "Roads", "Roads & drains", "Drains", "Water", "Parks", "Lighting", "Waste", "Health", "Schools", "Buildings", "Other",
 ];
 
 export type Flag = "paid-exceeds-order" | "identical-bills";
@@ -56,6 +57,8 @@ export interface Source {
   file: string;
   kind: "works" | "boundaries";
   regime: string;
+  /** set when the ward map was inferred rather than stated by the publisher */
+  regimeNote?: string;
   fy?: string;
   sha256: string;
   rows: number;
@@ -90,6 +93,8 @@ export interface Ward {
   regime: string;
   no: number;
   name: string;
+  /** assembly constituency, when the boundary file publishes it */
+  ac?: string;
   /** lon/lat rings (outer and holes mixed; even-odd fill) */
   rings: [number, number][][];
 }
@@ -104,3 +109,63 @@ export const FLAG_TEXT: Record<Flag, { title: string; body: string }> = {
     body: "Two instalments share an identical amount and date. This can be a legitimate split payment or a duplicate entry; the bill numbers below let you check.",
   },
 };
+
+// ---- summary.json and ward-cards.json: precomputed for citizens
+
+export interface WorkBrief {
+  id: string;
+  desc: string;
+  paidRs: number;
+  ward: string;
+  wardLabel: string;
+  contractor?: string;
+  fy: string;
+  category: Category;
+}
+
+export interface Summary {
+  builtAt: string;
+  fys: string[];
+  city: {
+    paidRs: number;
+    grossRs: number;
+    netRs: number;
+    deductionRs: number;
+    works: number;
+    bills: number;
+    contractors: number;
+    flagged: number;
+    cityWide: { paidRs: number; works: number; share: number };
+    byFy: { fy: string; paidRs: number; works: number; bills: number; files: number; medianWaitDays?: number }[];
+    byCategory: { category: Category; paidRs: number; works: number; share: number }[];
+    contractorsTop: { name: string; paidRs: number; works: number; wards: number; share: number }[];
+    concentration: { top10Share: number; top100Share: number; halfBy: number; total: number };
+    wait: { bills: number; of: number; medianDays?: number; buckets: { label: string; bills: number; share: number }[] };
+    biggest: WorkBrief[];
+    latest: WorkBrief[];
+    gaps: { noWorkOrderAmount: number; noBillDate: number; worksWithoutBoundary: number };
+  };
+}
+
+export interface WardCard {
+  key: string;
+  regime: string;
+  no: number;
+  name?: string;
+  ac?: string;
+  hasBoundary: boolean;
+  /** wards on the other maps that contain this ward's centre */
+  alsoIn: string[];
+  paidRs: number;
+  works: number;
+  bills: number;
+  flagged: number;
+  byFy: Record<string, number>;
+  byCategory: { category: Category; paidRs: number; share: number }[];
+  contractors: { name: string; paidRs: number; share: number }[];
+  biggest: WorkBrief[];
+  medianWaitDays?: number;
+  rank?: number;
+  peers?: number;
+  peerMedianRs?: number;
+}

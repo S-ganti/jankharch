@@ -14,7 +14,7 @@ JanKharch is a static, browser-only site. It does not hold or invent figures: a 
 | Stage of the money trail | Source | Status |
 |---|---|---|
 | Work order, payments | BBMP/GBA IFMS releases, compiled by [OpenCity](https://data.opencity.in/) (public domain) | **In the ledger** |
-| Ward boundaries | OpenCity ward maps (GeoJSON/KML) | **In the ledger** |
+| Ward boundaries | OpenCity ward maps: 198, 243 and 225 wards (the 225-ward map carries assembly constituencies) | **In the ledger** |
 | Budget allocation | GBA corporation budgets 2026-27 (PDF/XLSX) | next to link |
 | Tender published / awarded | Karnataka Public Procurement Portal (KPPP) | next to link; no bulk award export |
 | Approval, geo-tagged progress, completion | not published in machine-readable form | — |
@@ -28,7 +28,11 @@ OpenCity's portal blocks automated downloads, so the fetch step is manual:
 
 1. Download the newest work-order/payment CSVs and ward boundary files (see [data/raw/README.md](data/raw/README.md)).
 2. Put them in `data/raw/`.
-3. Run `npm run data`. It writes `public/data/{meta,wards,works}.json` and `data/build-report.txt`.
+3. Run `npm run data`. It writes `public/data/` and `data/build-report.txt`:
+   - `meta.json` and `summary.json` (a few KB): sources, and the plain-language figures on the front page. Loaded first.
+   - `ward-cards.json`: one precomputed report card per ward, loaded when a ward page opens.
+   - `wards.json`: ward boundaries for the map and the location finder.
+   - `works.json`: every work and bill. Large; loaded only by the ledger, entries, map and search.
 4. Read the build report: every file's column mapping and every row set aside is listed.
 5. Commit `public/data/`; pushing to `main` redeploys the site.
 
@@ -38,12 +42,13 @@ Optional: `data/sources.json` overrides a file's title, URL, licence, FY, regime
 
 ## What the site does
 
-- **Front page** — totals, latest entries, the ward map, and the ten stages of a public rupee with what is on record today.
+- **Front page** — one number, then five findings in plain sentences, each with its evidence and how it was counted: what the money was spent on, how long bills wait to be paid, how concentrated payees are, the city-wide share, and year by year. Ends with what the city does not publish.
+- **Ward report card** (`#/w/<map>:<ward>`) — money recorded in one ward, compared with the other wards on the same map; spending by kind and year, the largest works, who was paid most, the typical wait to be paid, and the same place on the other ward maps.
 - **Ledger** — every work, newest bill first; filter by scope (city / my ward / watched), sector, year, and automated checks. Filters live in the URL.
 - **Entry** — one work: facts, payments against the work-order amount, the ten-stage trail, the source file, lines and hash, related works.
 - **Map** — ward choropleth of money paid, with a ward panel and a keyboard-accessible ward list.
 - **Search** — wards, contractors, job numbers and work descriptions; also Ctrl+K anywhere.
-- **Your ward** — by browser location (matched to ward boundaries on the device), ward number, or ward name.
+- **Your ward** — by area, ward or constituency name, by browser location (matched to ward boundaries on the device, all ward maps at once), or by ward number. Leads to the report card.
 - **Watchlist** — your ward, watched wards, kept entries, and their latest bills. Stored on the device only.
 - **Data desk** — source files, hashes, rows set aside, column mappings, coverage of each stage.
 

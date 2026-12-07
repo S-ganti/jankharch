@@ -1,6 +1,33 @@
 {
- "builtAt": "2026-11-28T13:12:50.928Z",
+ "builtAt": "2026-12-07T14:38:56.735Z",
  "sources": [
+  {
+   "file": "3cd0f9a1-a899-46a8-81e4-b79834ad8408.csv",
+   "kind": "works",
+   "regime": "198",
+   "fy": "2023-24",
+   "sha256": "f05514effbb769c7f307b5b61db19dde5089206835c4ddbb46e1572dcbd6d94f",
+   "rows": 6719,
+   "bytes": 1812587,
+   "title": "BBMP/GBA work orders and payments 2023-24 (198-ward file)",
+   "publisher": "OpenCity (data.opencity.in), compiled from BBMP/GBA IFMS",
+   "url": "https://data.opencity.in/dataset/356bfc9c-6abe-4d16-b719-a90e265c2e28/resource/375708e4-be2e-4c35-bc12-edbacedc2ab2/download/3cd0f9a1-a899-46a8-81e4-b79834ad8408.csv",
+   "license": "Public Domain (as listed by OpenCity)",
+   "retrievedAt": "2026-12-05",
+   "columns": {
+    "ward": "Ward No",
+    "contractor": "contractor",
+    "gross": "amount",
+    "net": "nett",
+    "wodetails": "wodetails",
+    "brdetails": "brnumber",
+    "deduction": "deduction"
+   },
+   "unmappedColumns": [
+    "slno",
+    "id"
+   ]
+  },
   {
    "file": "53418b48-c08d-43bd-be0e-31b46cd0f798.kml",
    "kind": "boundaries",
@@ -13,6 +40,60 @@
    "url": "https://data.opencity.in/",
    "license": "As published by the source",
    "retrievedAt": "2026-11-28"
+  },
+  {
+   "file": "5cfd015d-cc0b-4526-b6e2-e547e740345a.csv",
+   "kind": "works",
+   "regime": "198",
+   "fy": "2024-25",
+   "sha256": "f4ada4412230b0562a53c095c6a9092d9a4bef40a0ad06a14da37efb1dbec3c4",
+   "rows": 7240,
+   "bytes": 2092824,
+   "title": "BBMP/GBA work orders and payments 2024-25 (198-ward file)",
+   "publisher": "OpenCity (data.opencity.in), compiled from BBMP/GBA IFMS",
+   "url": "https://data.opencity.in/dataset/4e539082-aca3-4df0-b676-dc1655cf17d2/resource/67637545-30aa-4a6c-80fa-b46bc22bdc24/download/5cfd015d-cc0b-4526-b6e2-e547e740345a.csv",
+   "license": "Public Domain (as listed by OpenCity)",
+   "retrievedAt": "2026-12-05",
+   "columns": {
+    "ward": "Ward",
+    "contractor": "contractor",
+    "gross": "amount",
+    "net": "nett",
+    "wodetails": "wodetails",
+    "brdetails": "brnumber",
+    "deduction": "deduction"
+   },
+   "unmappedColumns": [
+    "slno",
+    "id"
+   ]
+  },
+  {
+   "file": "7b43174d-fa07-46f5-b27b-e7b6ccb1a4bd.csv",
+   "kind": "works",
+   "regime": "243",
+   "fy": "2024-25",
+   "sha256": "7ed501aa4abfcab480de4c8944929ff53098942d289b85a20ee6a69bef05d77f",
+   "rows": 465,
+   "bytes": 141540,
+   "title": "BBMP/GBA work orders and payments 2024-25 (243-ward file)",
+   "publisher": "OpenCity (data.opencity.in), compiled from BBMP/GBA IFMS",
+   "url": "https://data.opencity.in/dataset/4e539082-aca3-4df0-b676-dc1655cf17d2/resource/83d27234-f87c-4a0b-a668-a58bd57b5034/download/7b43174d-fa07-46f5-b27b-e7b6ccb1a4bd.csv",
+   "license": "Public Domain (as listed by OpenCity)",
+   "retrievedAt": "2026-12-05",
+   "columns": {
+    "ward": "Ward",
+    "contractor": "contractor",
+    "gross": "amount",
+    "net": "nett",
+    "wodetails": "wodetails",
+    "brdetails": "brnumber",
+    "deduction": "deduction"
+   },
+   "unmappedColumns": [
+    "slno",
+    "id"
+   ]
   },
   {
    "file": "806d6b9c-e8d9-4eb0-a3a3-b2ba68ec3cda.kml",
@@ -134,33 +215,114 @@
     "slno",
     "id"
    ]
+  },
+  {
+   "file": "c1088eec-7750-4f93-954e-486bbb78d355.csv",
+   "kind": "works",
+   "regime": "198",
+   "regimeNote": "Ward map inferred: the publisher does not state it, and every ward number in the file is between 1 and 198.",
+   "fy": "2022-23",
+   "sha256": "ad65e692d50c92009927ac33cea6b9114337c7535e5fcd115a48c247f58ca1cf",
+   "rows": 8644,
+   "bytes": 2295024,
+   "title": "BBMP/GBA work orders and payments 2022-23 (198-ward file)",
+   "publisher": "OpenCity (data.opencity.in), compiled from BBMP/GBA IFMS",
+   "url": "https://data.opencity.in/dataset/57ab37f1-b93e-40be-b553-c528bfcbf12d/resource/22b046a2-9126-46e9-901b-60ac62175844/download/c1088eec-7750-4f93-954e-486bbb78d355.csv",
+   "license": "Public Domain (as listed by OpenCity)",
+   "retrievedAt": "2026-12-05",
+   "columns": {
+    "ward": "ward num",
+    "contractor": "contractor",
+    "gross": "amount",
+    "net": "nett",
+    "wodetails": "wodetails",
+    "brdetails": "brnumber",
+    "deduction": "deduction"
+   },
+   "unmappedColumns": [
+    "id"
+   ]
+  },
+  {
+   "file": "c57cb808-16cc-4dc7-87e1-4ec55ae58dd3.csv",
+   "kind": "works",
+   "regime": "225",
+   "fy": "2024-25",
+   "sha256": "97f281d682d432e40ed5b8b0b8d481fb539ca868a8638c54380bd65c29a9c21e",
+   "rows": 399,
+   "bytes": 104808,
+   "title": "BBMP/GBA work orders and payments 2024-25 (225-ward file)",
+   "publisher": "OpenCity (data.opencity.in), compiled from BBMP/GBA IFMS",
+   "url": "https://data.opencity.in/dataset/4e539082-aca3-4df0-b676-dc1655cf17d2/resource/f0606cb1-51f7-48f8-8c38-8995f790a958/download/c57cb808-16cc-4dc7-87e1-4ec55ae58dd3.csv",
+   "license": "Public Domain (as listed by OpenCity)",
+   "retrievedAt": "2026-12-05",
+   "columns": {
+    "ward": "Ward",
+    "contractor": "contractor",
+    "gross": "amount",
+    "net": "nett",
+    "wodetails": "wodetails",
+    "brdetails": "brnumber",
+    "deduction": "deduction"
+   },
+   "unmappedColumns": [
+    "slno",
+    "id"
+   ]
+  },
+  {
+   "file": "e56d21e8-0c44-4c35-9e5d-c732f6f59c97.kml",
+   "kind": "boundaries",
+   "regime": "225",
+   "sha256": "861082859a7213ad2324ebaeb31109d6d21da8c06573b8a37267a55c80e39838",
+   "rows": 225,
+   "bytes": 2565106,
+   "title": "BBMP Final Wards Map — 2023 (225 wards)",
+   "publisher": "OpenCity (data.opencity.in)",
+   "url": "https://data.opencity.in/dataset/87b978d1-352e-4b90-aa2c-9991e55d3425/resource/4dd58225-3ad2-4a99-9003-4e8d71e7f99f/download/e56d21e8-0c44-4c35-9e5d-c732f6f59c97.kml",
+   "license": "As published by the source",
+   "retrievedAt": "2026-12-05"
   }
  ],
  "totals": {
-  "works": 6595,
-  "bills": 9129,
-  "paidRs": 64174399856,
+  "works": 22803,
+  "bills": 32596,
+  "paidRs": 230609180018,
   "sanctionedRs": 0,
-  "contractors": 1643,
-  "wards": 630
+  "contractors": 2490,
+  "wards": 641
  },
  "fys": [
+  "2022-23",
+  "2023-24",
+  "2024-25",
   "2025-26"
  ],
  "regimes": [
   "198",
+  "225",
   "243"
  ],
  "warnings": [
   {
    "kind": "contractor-phone-removed",
-   "count": 9127,
+   "count": 32583,
    "detail": "Phone numbers appended to contractor names were removed (personal data)"
   },
   {
    "kind": "ward-office-code",
-   "count": 27,
+   "count": 31,
    "detail": "Rows whose ward column holds an office code or text were filed under 'city-wide / common'"
+  },
+  {
+   "kind": "regime-inferred",
+   "count": 1,
+   "detail": "A file's ward map was inferred from its ward numbers (see the data desk)"
+  },
+  {
+   "kind": "desc-phone-removed",
+   "count": 1,
+   "detail": "Phone-like numbers in work descriptions were removed"
   }
  ]
 }
