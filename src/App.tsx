@@ -7,7 +7,9 @@ import Ledger from "./pages/Ledger";
 import WorkPage from "./pages/WorkPage";
 import MapPage from "./pages/MapPage";
 import SearchPage from "./pages/SearchPage";
-import WardPick from "./pages/WardPick";
+import AreaPick from "./pages/AreaPick";
+import AreaReport from "./pages/AreaReport";
+import CityPage from "./pages/CityPage";
 import Watchlist from "./pages/Watchlist";
 import DataDesk from "./pages/DataDesk";
 import Report from "./pages/Report";
@@ -49,7 +51,10 @@ export default function App() {
             <Route path="/work/:id" element={<WorkPage />} />
             <Route path="/map" element={<MapPage />} />
             <Route path="/search" element={<SearchPage />} />
-            <Route path="/ward" element={<WardPick />} />
+            <Route path="/area" element={<AreaPick />} />
+            <Route path="/a/:id" element={<AreaReport />} />
+            <Route path="/city" element={<CityPage />} />
+            <Route path="/ward" element={<Navigate to="/area" replace />} />
             <Route path="/w/:key" element={<WardReport />} />
             <Route path="/watchlist" element={<Watchlist />} />
             <Route path="/data" element={<DataDesk />} />
@@ -57,7 +62,7 @@ export default function App() {
             {/* earlier routes */}
             <Route path="/feed" element={<Navigate to="/ledger" replace />} />
             <Route path="/project/:id" element={<LegacyWork />} />
-            <Route path="/onboarding" element={<Navigate to="/ward" replace />} />
+            <Route path="/onboarding" element={<Navigate to="/area" replace />} />
             <Route path="/notifications" element={<Navigate to="/watchlist" replace />} />
             <Route path="/profile" element={<Navigate to="/watchlist" replace />} />
             <Route path="/admin" element={<Navigate to="/data" replace />} />

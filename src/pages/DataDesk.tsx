@@ -1,5 +1,6 @@
 import { Folio, SectionHead, WithData } from "../components/ui";
-import { useDataset, type Dataset } from "../data/store";
+import { useAreas, useDataset, type Dataset } from "../data/store";
+import { mapEra } from "../data/types";
 import { fmtDate, inr, roman } from "../lib/format";
 
 const COVERAGE: [string, string, "live" | "docs" | "pending" | "closed"][] = [
@@ -53,7 +54,7 @@ function Body({ ds }: { ds: Dataset }) {
                     <p className="num break-all text-[12px] text-ink3">{s.file}</p>
                     <a href={s.url} target="_blank" rel="noreferrer" className="link text-[14px]">{s.publisher} ↗</a>
                   </td>
-                  <td className="py-3 pr-4 text-[15px]">{KIND_LABEL[s.kind]}<span className="folio block">{s.regime}{s.regimeNote ? " (inferred)" : ""}</span>{s.regimeNote && <span className="mt-1 block text-[13px] italic text-ink3">{s.regimeNote}</span>}</td>
+                  <td className="py-3 pr-4 text-[15px]">{KIND_LABEL[s.kind]}<span className="folio block">{/^\d+$/.test(s.regime) ? mapEra(s.regime) : s.regime}{s.regimeNote ? " (inferred)" : ""}</span>{s.regimeNote && <span className="mt-1 block text-[13px] italic text-ink3">{s.regimeNote}</span>}</td>
                   <td className="num py-3 pr-4 text-[14px]">{s.rows.toLocaleString("en-IN")}</td>
                   <td className="num py-3 pr-4 text-[11px] text-ink3" title={s.sha256}>{s.sha256.slice(0, 20)}…</td>
                   <td className="num py-3 text-[13px]">{s.retrievedAt}</td>
@@ -121,7 +122,31 @@ function Body({ ds }: { ds: Dataset }) {
           )}
         </section>
       )}
+      <AreasMethod />
     </>
+  );
+}
+
+function AreasMethod() {
+  const s = useAreas();
+  if (s.status !== "ready") return null;
+  const n = s.data.method.nest;
+  const line = (r: string, label: string) => n[r] ? `${n[r].inside90} of ${n[r].wards} wards on ${label}` : null;
+  return (
+    <section className="mt-16 max-w-measure" aria-labelledby="areas-m">
+      <SectionHead mark="II·b" id="areas-m" title="One set of places from three ward maps" />
+      <p className="mt-4 text-[17px] text-ink2">
+        The payment files use three ward maps: 198 wards (the map of the 2015 city election), 243 wards (notified in 2022) and 225 wards (finalised in September 2023). Ward numbers and lines differ between them, so money cannot be added ward by ward. Assembly constituency lines did not change, so JanKharch adds money up by constituency.
+      </p>
+      <p className="mt-4 text-[17px] text-ink2">
+        We checked that this is safe by sampling points inside every ward and finding which constituency on the 2023 map they fall in: {[line("243", "the 2022 map"), line("198", "the 2015 map")].filter(Boolean).join(", and ")} have at least 90% of their area inside one constituency.
+        {n["198"] && n["198"].inside90 < n["198"].wards && ` The other ${n["198"].wards - n["198"].inside90} cross a constituency line (the lowest has ${n["198"].lowest}% inside one); each is counted in the constituency that holds most of it, and its card says so.`}
+        {" "}Population ({s.data.method.population.toLocaleString("en-IN")}) is the count published with the 2023 ward map; it matches the 2011 Census.
+      </p>
+      <p className="mt-4 text-[15px] text-ink3">
+        Map dates: <a className="link" href="https://opencity.in/explainer-changes-in-the-225-bbmp-wards-between-the-proposed-and-final-delimitations/" target="_blank" rel="noreferrer">OpenCity explainer on the 225-ward delimitation</a>; <a className="link" href="https://www.deccanherald.com/india/karnataka/bengaluru/greater-bengaluru-areas-five-corporations-to-have-369-wards-3803924" target="_blank" rel="noreferrer">Deccan Herald on the 2015 map and the later five-corporation wards</a>. The newest ward lines under the Greater Bengaluru Authority are not yet used in any payment file we have.
+      </p>
+    </section>
   );
 }
 

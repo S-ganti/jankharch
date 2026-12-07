@@ -198,6 +198,8 @@ export interface Summary {
     latest: WorkBrief[];
     gaps: { noWorkOrderAmount: number; noBillDate: number; worksWithoutBoundary: number };
     evidence?: Coverage;
+    areas?: { id: string; name: string; paidRs: number; works: number; pop: number; perPersonRs?: number }[];
+    areasMethod?: { unassignedRs: number; population: number };
   };
 }
 
@@ -223,4 +225,80 @@ export interface WardCard {
   peers?: number;
   peerMedianRs?: number;
   evidence?: Coverage;
+}
+
+// ---- areas.json, areas-map.json, city.json: one set of places across the three ward maps
+
+/** Plain names for the three ward maps used in the payment files. */
+export const MAP_ERA: Record<string, { short: string; long: string }> = {
+  "198": { short: "2015 ward map", long: "the 198-ward map used for the 2015 city election" },
+  "243": { short: "2022 ward map", long: "the 243-ward map notified in 2022" },
+  "225": { short: "2023 ward map", long: "the 225-ward map finalised in September 2023" },
+};
+export const mapEra = (regime: string) => MAP_ERA[regime]?.short ?? `${regime}-ward map`;
+
+export interface AreaCard {
+  id: string;
+  name: string;
+  /** seat reserved for SC/ST candidates */
+  reserved?: string;
+  /** Lok Sabha seat */
+  mp?: string;
+  pop: number;
+  km2: number;
+  paidRs: number;
+  works: number;
+  bills: number;
+  perPersonRs?: number;
+  byFy: Record<string, number>;
+  /** money by the ward map the payment file used */
+  byMap: Record<string, number>;
+  byCategory: { category: Category; paidRs: number; share: number }[];
+  contractors: { name: string; paidRs: number; share: number }[];
+  biggest: WorkBrief[];
+  medianWaitDays?: number;
+  flagged: number;
+  evidence: Coverage;
+  neighbourhoods: { key: string; no: number; name: string; ka?: string; pop?: number; paidRs: number }[];
+  older: { key: string; regime: string; no: number; name: string; paidRs: number; share?: number }[];
+  centre: [number, number];
+  rank?: number;
+  rankPerPerson?: number;
+}
+
+/** [name, area id, kind, ward key?] */
+export type Place = [string, string, "constituency" | "ward", string?];
+
+export interface AreasFile {
+  builtAt: string;
+  fys: string[];
+  areas: AreaCard[];
+  places: Place[];
+  method: {
+    nest: Record<string, { wards: number; inside90: number; lowest: number | null }>;
+    unassignedWorks: number;
+    unassignedRs: number;
+    population: number;
+  };
+}
+
+export interface MapWard {
+  key: string;
+  no: number;
+  name: string;
+  area?: string;
+  rings: [number, number][][];
+}
+
+export interface CityFile {
+  builtAt: string;
+  fys: string[];
+  /** [area id | "city" | "none", fy, category, rupees, works] */
+  matrix: [string, string, Category, number, number][];
+  monthly: { m: string; rs: number; bills: number }[];
+  marchShare: { fy: string; share: number; rs: number; total: number }[];
+  billSizes: { label: string; bills: number; rs: number }[];
+  waitByFy: Record<string, { bills: number; medianDays?: number; buckets: { label: string; bills: number }[] }>;
+  payeeCurve: { total: number; cumShare: number[]; allShare: number };
+  population: number;
 }

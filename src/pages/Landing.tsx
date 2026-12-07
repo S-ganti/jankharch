@@ -71,9 +71,9 @@ function Front({ b }: { b: Brief }) {
               <span className="text-ink2"> Here is where it went, who was paid, and what is still not published.</span>
             </p>
             <div className="animate-ink mt-9 flex flex-wrap items-center gap-x-6 gap-y-3" style={{ animationDelay: "180ms" }}>
-              <Link to="/ward" className="btn-ink">See what was spent in my ward</Link>
+              <Link to="/area" className="btn-ink">See what was spent where I live</Link>
               <a href="#findings" className="btn-line">What the records show</a>
-              <Link to="/search" className="link font-mono text-[12px] uppercase tracking-[0.12em]">Search a road or contractor →</Link>
+              <Link to="/city" className="link font-mono text-[12px] uppercase tracking-[0.12em]">Bengaluru in detail →</Link>
             </div>
           </div>
           <Seal size={190} animate className="hidden justify-self-end lg:block" />
@@ -96,8 +96,30 @@ function Front({ b }: { b: Brief }) {
             ))}
           </Finding>
 
+          {c.areas && c.areas.length > 0 && (() => {
+            const ranked = [...c.areas].filter((x) => x.perPersonRs).sort((p, q) => q.perPersonRs! - p.perPersonRs!);
+            const hi = ranked[0], lo = ranked[ranked.length - 1];
+            const show = [...ranked.slice(0, 5), ...ranked.slice(-5)];
+            const max = hi.perPersonRs!;
+            return (
+              <Finding
+                mark="02" id="f-areas"
+                claim={<>Spending is uneven across the city. Per resident, <span className="text-sindoor">{hi.name}</span> recorded {Math.round(hi.perPersonRs! / lo.perPersonRs!)} times as much as {lo.name}.</>}
+                how={<>Bengaluru has {c.areas.length} assembly constituencies, the areas that elect MLAs. Every ward, on each of the three ward maps the city has used, sits inside one, so payments from all years add up there. Per resident uses the 2011 Census population published with the 2023 ward map. Works paid through city-wide offices are left out. The highest and lowest five are shown.</>}
+                more={<Link to="/city#q-where" className="link">Compare all {c.areas.length} on the map →</Link>}
+              >
+                {show.map((x, i) => (
+                  <div key={x.id}>
+                    {i === 5 && <p className="folio py-2 text-center">· · ·</p>}
+                    <Bar label={x.name} value={x.perPersonRs!} max={max} figure={`₹${x.perPersonRs!.toLocaleString("en-IN")}`} note={`${inr(x.paidRs)} · ${x.pop.toLocaleString("en-IN")} people`} to={`/a/${x.id}`} accent={i < 5} />
+                  </div>
+                ))}
+              </Finding>
+            );
+          })()}
+
           <Finding
-            mark="02" id="f-wait"
+            mark="03" id="f-wait"
             claim={<>Contractors' bills wait a long time to be paid. The typical bill waited <span className="text-sindoor">{duration(c.wait.medianDays)}</span>, and {Math.round(longWait)} in 100 waited more than a year.</>}
             how={`The time between the date a bill was entered in the bill register and the date the money was sent (RTGS). ${c.wait.bills.toLocaleString("en-IN")} of ${c.wait.of.toLocaleString("en-IN")} bills carry both dates. Long waits mean the city owes money for work it has accepted; they do not by themselves show anything improper.`}
           >
@@ -116,7 +138,7 @@ function Front({ b }: { b: Brief }) {
           </Finding>
 
           <Finding
-            mark="03" id="f-who"
+            mark="04" id="f-who"
             claim={<>A small group is paid most of the money: <span className="text-sindoor">{c.concentration.halfBy} payees</span> received half of it, out of {c.concentration.total.toLocaleString("en-IN")}.</>}
             how={<>Names as printed in the payment files, which cut them off at about 20 letters; one firm may appear under slightly different spellings. {agencyInTop && "Some payees are public agencies, not private firms: KRIDL is a Karnataka government company. "}Being paid a lot is not wrongdoing; large works go to large firms.</>}
             more={<Link to="/search" className="link">Look up any contractor →</Link>}
@@ -128,7 +150,7 @@ function Front({ b }: { b: Brief }) {
           </Finding>
 
           <Finding
-            mark="04" id="f-wide"
+            mark="05" id="f-wide"
             claim={<><span className="text-sindoor">{per100(c.cityWide.share)}</span> was booked to city-wide offices, not to any ward.</>}
             how="Big projects, flyovers, lakes, major roads, are paid through zone and head-office accounts instead of a ward. They appear under 'City-wide', so a ward's total understates what was spent around it."
           >
@@ -139,9 +161,9 @@ function Front({ b }: { b: Brief }) {
           </Finding>
 
           <Finding
-            mark="05" id="f-years"
+            mark="06" id="f-years"
             claim="Year by year, as published."
-            how="Each year rests on the files the city has released for it. Some years come as one file, later years as several (one per ward map), so compare years with care: a lower year may be a smaller release, not less spending. A bill paid in instalments is counted once, in the year its last transfer was made."
+            how="Each year rests on the files the city has released for it. Some years come as one file, later years as several (one for each ward map in use), so compare years with care: a lower year may be a smaller release, not less spending. A bill paid in instalments is counted once, in the year its last transfer was made."
           >
             {c.byFy.map((y) => (
               <Bar key={y.fy} label={`FY ${y.fy}`} value={y.paidRs} max={fyMax} figure={inr(y.paidRs)} note={`${y.works.toLocaleString("en-IN")} works · ${y.files} file${y.files === 1 ? "" : "s"}`} to={`/ledger?fy=${y.fy}`} />
@@ -150,7 +172,7 @@ function Front({ b }: { b: Brief }) {
 
           {ev && (
             <Finding
-              mark="06" id="f-docs"
+              mark="07" id="f-docs"
               claim={<>For <span className="text-sindoor">{Math.round((ev.beforeAndAfter / ev.works) * 100)} in 100 works</span>, the city's own portal holds photos from before and after the work. You can open them.</>}
               how={<>BBMP attaches documents to each bill in its accounts system (IFMS). We matched {ev.linked.toLocaleString("en-IN")} of {ev.works.toLocaleString("en-IN")} works to that system by bill number and counted which kinds of document are attached. An attached document is not proof the work was done well: photos are uploaded by the department, and we have not checked what each one shows. Identity papers and contractor contact details are left out.</>}
               more={<Link to="/search" className="link">Open a work to see its documents →</Link>}
@@ -167,13 +189,13 @@ function Front({ b }: { b: Brief }) {
       <section className="mx-auto mt-24 max-w-page px-5 sm:px-8" aria-labelledby="yours">
         <div className="grid gap-8 border-2 border-ink p-6 sm:p-10 lg:grid-cols-[1fr_auto] lg:items-center">
           <div>
-            <p className="folio">Your ward</p>
+            <p className="folio">Your area</p>
             <h2 id="yours" className="mt-3 text-[34px] leading-tight sm:text-[44px]">What was spent where you live?</h2>
             <p className="mt-4 max-w-measure text-[18px] text-ink2">
-              Find your ward by location, number or name. You get a one-page report card: the money recorded, what it was spent on, the largest works and who was paid, compared with other wards.
+              Type your neighbourhood or let the browser find you. You get a one-page report card for your constituency (the area of your MLA): the money recorded, what it was spent on, the largest works and who was paid, compared with the rest of the city.
             </p>
           </div>
-          <Link to="/ward" className="btn-ink justify-self-start">Find my ward</Link>
+          <Link to="/area" className="btn-ink justify-self-start">Find my area</Link>
         </div>
       </section>
 
@@ -198,7 +220,7 @@ function Front({ b }: { b: Brief }) {
             );
           })}
         </ol>
-        <p className="mt-5 text-[16px] text-ink2"><Link to="/data" className="link">Where each figure comes from, and how it is checked →</Link></p>
+        <p className="mt-5 text-[16px] text-ink2"><Link to="/city" className="link">The whole city, in detail →</Link> · <Link to="/data" className="link">Where each figure comes from, and how it is checked →</Link></p>
       </section>
     </>
   );

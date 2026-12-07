@@ -273,6 +273,21 @@ function acFromProps(props) {
   return undefined;
 }
 
+/** Extra facts some boundary files publish (the 2023 map does): population, Kannada name, Lok Sabha seat, area. */
+function extraFromProps(props) {
+  const get = (re) => { for (const [k, v] of Object.entries(props)) if (re.test(norm(k)) && v != null && String(v).trim()) return String(v).trim(); };
+  const pop = Number(get(/^population$/));
+  const km2 = Number(get(/^wardarea$/));
+  const ka = get(/^nameka$/);
+  const pc = get(/^parliamentaryconstituencynameen$/);
+  const out = {};
+  if (Number.isFinite(pop) && pop > 0) out.pop = pop;
+  if (Number.isFinite(km2) && km2 > 0) out.km2 = Math.round(km2 * 100) / 100;
+  if (ka) out.ka = ka.replace(/^\d+\s*-\s*/, "");
+  if (pc) out.pc = pc.replace(/\b\w+/g, (w) => w[0] + w.slice(1).toLowerCase());
+  return out;
+}
+
 function wardNameFromProps(props) {
   for (const [k, v] of Object.entries(props)) {
     if (/^(wardname|name|nameen|wardnamee|wardnameen|wardname_en)$/.test(norm(k)) && typeof v === "string" && /[a-z]/i.test(v)) {
@@ -420,7 +435,8 @@ function writeInsights(list, wards, sources) {
     if (key === "common") return "City-wide";
     const [regime, no] = key.split(":");
     const b = byKey.get(key);
-    return b && b.name !== `Ward ${no}` ? `Ward ${no} · ${b.name}` : `Ward ${no} · ${regime}-ward map`;
+    const era = { 198: "2015 ward map", 243: "2022 ward map", 225: "2023 ward map" }[regime] ?? `${regime}-ward map`;
+    return b && b.name !== `Ward ${no}` ? `${b.name} (ward ${no}, ${era})` : `Ward ${no}, ${era}`;
   };
   const short = (w) => ({ id: w.id, desc: w.desc.length > 140 ? w.desc.slice(0, 137) + "…" : w.desc, paidRs: w.paidRs, ward: w.ward, wardLabel: wardLabel(w.ward), contractor: w.contractor, fy: w.fy, category: w.category });
 
@@ -534,7 +550,7 @@ function main() {
         if (!rings.length) continue;
         const no = wardNoFromProps(f.props);
         if (no == null) { warn("boundary-no-ward-number", "Boundary features without a readable ward number were skipped"); continue; }
-        wards.push({ key: `${regime}:${no}`, regime, no, name: wardNameFromProps(f.props) ?? `Ward ${no}`, ac: acFromProps(f.props), rings });
+        wards.push({ key: `${regime}:${no}`, regime, no, name: wardNameFromProps(f.props) ?? `Ward ${no}`, ac: acFromProps(f.props), ...extraFromProps(f.props), rings });
         n++;
       }
       const sourceIndex = sources.push({

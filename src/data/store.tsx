@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Category, JobEvidence, Meta, Source, Summary, Ward, WardCard, Work } from "./types";
+import { mapEra } from "./types";
+import type { AreasFile, Category, CityFile, JobEvidence, MapWard, Meta, Source, Summary, Ward, WardCard, Work } from "./types";
 
 export interface WardStat {
   key: string;
@@ -211,7 +212,7 @@ export function useBounds(): Loadable<{ wards: Ward[] }> {
 
 /** Card label: "Ward 60 · Gayithri Nagar", or the map when the boundary file has no name. */
 export function cardName(c: Pick<WardCard, "no" | "name" | "regime">): string {
-  return c.name && c.name !== `Ward ${c.no}` ? `Ward ${c.no} · ${c.name}` : `Ward ${c.no} · ${c.regime}-ward map`;
+  return c.name && c.name !== `Ward ${c.no}` ? `${c.name} (ward ${c.no}, ${mapEra(c.regime)})` : `Ward ${c.no}, ${mapEra(c.regime)}`;
 }
 
 // ---------------------------------------------------------------- helpers
@@ -230,7 +231,7 @@ export function wardName(ds: Dataset, key: string): string {
   // Ward numbers repeat across the 198/225/243 maps; a real name tells them apart,
   // otherwise say which map the number belongs to.
   const named = ward && ward.name !== `Ward ${no}` ? ward.name : undefined;
-  return named ? `Ward ${no} · ${named}` : `Ward ${no} · ${regime}-ward map`;
+  return named ? `${named} (ward ${no}, ${mapEra(regime)})` : `Ward ${no}, ${mapEra(regime)}`;
 }
 
 export function wardRegime(key: string): string {
@@ -295,3 +296,21 @@ export function useEvidence(job: string | undefined): Loadable<{ ev: JobEvidence
   }, [job]);
   return state;
 }
+
+// ---- small files loaded on demand, cached for the session
+const fileCache = new Map<string, Promise<unknown>>();
+function useFile<T>(name: string): Loadable<{ data: T }> {
+  const [state, setState] = useState<Loadable<{ data: T }>>({ status: "loading" });
+  useEffect(() => {
+    let p = fileCache.get(name) as Promise<T | null> | undefined;
+    if (!p) { p = getJSON<T>(name); fileCache.set(name, p); }
+    let live = true;
+    p.then((d) => live && setState(d ? { status: "ready", data: d } : { status: "empty" }))
+      .catch((e) => { fileCache.delete(name); if (live) setState({ status: "error", message: String(e) }); });
+    return () => { live = false; };
+  }, [name]);
+  return state;
+}
+export const useAreas = () => useFile<AreasFile>("areas.json");
+export const useAreaMap = () => useFile<MapWard[]>("areas-map.json");
+export const useCity = () => useFile<CityFile>("city.json");

@@ -32,6 +32,7 @@ OpenCity's portal blocks automated downloads, so the fetch step is manual:
    - `meta.json` and `summary.json` (a few KB): sources, and the plain-language figures on the front page. Loaded first.
    - `ward-cards.json`: one precomputed report card per ward, loaded when a ward page opens.
    - `wards.json`: ward boundaries for the map and the location finder.
+   - `areas.json`, `areas-map.json`, `city.json`: the 28 assembly constituencies (report cards, the one map, and the figures for the "Bengaluru in detail" page). Built by [scripts/build-areas.mjs](scripts/build-areas.mjs).
    - `works.json`: every work and bill. Large; loaded only by the ledger, entries, map and search.
    - `evidence/*.json`: links to each work's IFMS documents, sharded by job number; loaded only when a work's page opens. Built by [scripts/build-ifms.mjs](scripts/build-ifms.mjs) from `bills.csv.zip` and `payments.csv.zip` (download from [Vonter/blr-municipal-accounts](https://github.com/Vonter/blr-municipal-accounts/blob/main/DATA.md)) when they are in `data/raw/`.
 4. Read the build report: every file's column mapping and every row set aside is listed.
@@ -40,6 +41,10 @@ OpenCity's portal blocks automated downloads, so the fetch step is manual:
 The pipeline ([scripts/build-data.mjs](scripts/build-data.mjs)) detects column names, groups bill instalments by job number, skips summary rows, files office-code wards as city-wide, drops byte-identical duplicate files, fixes boundary files with lat/lon transposed, records the SHA-256 of every input, and keeps a file+line pointer on every bill.
 
 Bills paid in instalments appear in the OpenCity files once per transfer, each row repeating the bill amount. The pipeline merges rows with the same IFMS bill id and counts the bill once, using its latest transfer row (whose amount equals the IFMS net for all 6,047 such bills) and that row's year, listing every transfer row on the work's page. Checked against the IFMS archive, the counted amount equals IFMS's net amount for 26,368 of 26,454 bills (₹16,843.1 Cr counted against ₹16,841.6 Cr in IFMS).
+
+### One set of places from three ward maps
+
+The payment files use three ward maps: 198 wards (2015 election map), 243 wards (notified 2022) and 225 wards (finalised September 2023). Wards differ between them, so the site adds money up by **assembly constituency** (the area that elects an MLA), whose lines did not change. `build-areas.mjs` samples points inside every ward and assigns it to the constituency (on the 2023 map) holding most of its area: all 243 wards on the 2022 map and 192 of 198 on the 2015 map are at least 90% inside one constituency. Population for per-resident figures is the count published with the 2023 map (it matches the 2011 Census).
 
 ### Licence of derived data
 

@@ -7,7 +7,7 @@ export interface Projection {
 }
 
 /** Equirectangular projection scaled to a 1000-unit-wide box around the given wards. */
-export function projectionFor(wards: Ward[], width = 1000, pad = 16): Projection {
+export function projectionFor(wards: Pick<Ward, "rings">[], width = 1000, pad = 16): Projection {
   let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
   for (const w of wards) for (const ring of w.rings) for (const [lon, lat] of ring) {
     if (lon < minLon) minLon = lon;
@@ -28,7 +28,7 @@ export function projectionFor(wards: Ward[], width = 1000, pad = 16): Projection
   };
 }
 
-export function pathFor(ward: Ward, p: Projection): string {
+export function pathFor(ward: Pick<Ward, "rings">, p: Projection): string {
   let d = "";
   for (const ring of ward.rings) {
     ring.forEach(([lon, lat], i) => {
@@ -40,7 +40,7 @@ export function pathFor(ward: Ward, p: Projection): string {
   return d;
 }
 
-export function centroid(ward: Ward, p: Projection): [number, number] {
+export function centroid(ward: Pick<Ward, "rings">, p: Projection): [number, number] {
   let sx = 0, sy = 0, n = 0;
   for (const [lon, lat] of ward.rings[0] ?? []) {
     const [x, y] = p.toXY(lon, lat);
@@ -50,7 +50,7 @@ export function centroid(ward: Ward, p: Projection): [number, number] {
 }
 
 /** Even-odd point-in-polygon across all rings (handles holes). */
-export function containsPoint(ward: Ward, lon: number, lat: number): boolean {
+export function containsPoint(ward: Pick<Ward, "rings">, lon: number, lat: number): boolean {
   let inside = false;
   for (const ring of ward.rings) {
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {

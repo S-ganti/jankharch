@@ -39,7 +39,8 @@ function PaletteInner() {
       return [
         { kind: "Page", title: "Latest entries", sub: "The city ledger, newest bill first", to: "/ledger" },
         { kind: "Page", title: "Ward map", sub: "Money paid, ward by ward", to: "/map" },
-        { kind: "Page", title: "Find my ward", sub: "By location, number or name", to: "/ward" },
+        { kind: "Page", title: "Find my area", sub: "By neighbourhood, constituency or location", to: "/area" },
+        { kind: "Page", title: "Bengaluru in detail", sub: "Interactive analysis of the whole city", to: "/city" },
         { kind: "Page", title: "Sources and method", sub: "Files, hashes, warnings", to: "/data" },
       ];
     }

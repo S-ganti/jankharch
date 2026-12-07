@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Empty, Figure, Folio, WithData } from "../components/ui";
 import { LedgerHead, WorkRow } from "../components/WorkRow";
-import { useDataset, wardName, type Dataset } from "../data/store";
+import { useAreas, useDataset, wardName, type Dataset } from "../data/store";
 import { CATEGORIES, type Category } from "../data/types";
 import { inr } from "../lib/format";
 import { useApp } from "../state/AppState";
@@ -21,7 +21,18 @@ function LedgerBody({ ds }: { ds: Dataset }) {
   const [shown, setShown] = useState(PAGE);
 
   const ward = params.get("ward");
-  const scope = params.get("scope") ?? (ward ? "ward" : "city"); // city | ward | mine | watched
+  const area = params.get("area");
+  const scope = params.get("scope") ?? (ward ? "ward" : area ? "area" : "city"); // city | ward | area | mine | watched
+  const areas = useAreas();
+  // "area:<id>" keys (constituencies) expand to every ward inside them, on all three maps
+  const areaWards = useMemo(() => {
+    const m = new Map<string, string[]>();
+    if (areas.status === "ready") for (const a of areas.data.areas) m.set(a.id, [...a.neighbourhoods.map((x) => x.key), ...a.older.map((x) => x.key)]);
+    return m;
+  }, [areas]);
+  const areaName = (id: string) => (areas.status === "ready" ? areas.data.areas.find((a) => a.id === id)?.name : undefined) ?? `Constituency ${id}`;
+  const expand = (k: string) => (k.startsWith("area:") ? areaWards.get(k.slice(5)) ?? [] : [k]);
+  const placeName = (k: string) => (k.startsWith("area:") ? areaName(k.slice(5)) : wardName(ds, k));
   const cat = (params.get("cat") as Category | null) ?? null;
   const fy = params.get("fy");
   const flagsOnly = params.get("flags") === "1";
@@ -32,16 +43,19 @@ function LedgerBody({ ds }: { ds: Dataset }) {
     if (v == null || v === "") next.delete(k);
     else next.set(k, v);
     if (k === "scope" && v !== "ward") next.delete("ward");
+    if (k === "scope" && v !== "area") next.delete("area");
     setParams(next, { replace: true });
     setShown(PAGE);
   };
 
   const scopeWards = useMemo<Set<string> | null>(() => {
     if (scope === "ward" && ward) return new Set([ward]);
-    if (scope === "mine" && homeWard) return new Set([homeWard]);
-    if (scope === "watched") return new Set([...(homeWard ? [homeWard] : []), ...followed]);
+    if (scope === "area" && area) return new Set(expand(`area:${area}`));
+    if (scope === "mine" && homeWard) return new Set(expand(homeWard));
+    if (scope === "watched") return new Set([...(homeWard ? [homeWard] : []), ...followed].flatMap(expand));
     return null;
-  }, [scope, ward, homeWard, followed]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope, ward, area, homeWard, followed, areaWards]);
 
   const list = useMemo(() => {
     let l = ds.works;
@@ -56,8 +70,9 @@ function LedgerBody({ ds }: { ds: Dataset }) {
   const paid = list.reduce((s, w) => s + w.paidRs, 0);
   const title =
     scope === "ward" && ward ? wardName(ds, ward)
-    : scope === "mine" ? (homeWard ? `My ward · ${wardName(ds, homeWard)}` : "My ward")
-    : scope === "watched" ? "Wards I watch"
+    : scope === "area" && area ? `${areaName(area)} constituency`
+    : scope === "mine" ? (homeWard ? `My area · ${placeName(homeWard)}` : "My area")
+    : scope === "watched" ? "Places I watch"
     : "The city ledger";
 
   const needsHome = scope === "mine" && !homeWard;
@@ -79,10 +94,11 @@ function LedgerBody({ ds }: { ds: Dataset }) {
       <div className="sticky top-[84px] z-30 -mx-5 mt-8 border-y border-ink bg-paper/95 px-5 backdrop-blur-sm sm:-mx-8 sm:px-8">
         <div className="flex items-center gap-1 overflow-x-auto py-2 [scrollbar-width:none]">
           <span className="folio mr-2 shrink-0">Scope</span>
-          {[["city", "City"], ["mine", "My ward"], ["watched", "Watched"]].map(([v, l]) => (
+          {[["city", "City"], ["mine", "My area"], ["watched", "Watched"]].map(([v, l]) => (
             <button key={v} className="chip" aria-pressed={scope === v} onClick={() => set("scope", v)}>{l}</button>
           ))}
           {scope === "ward" && ward && <button className="chip" aria-pressed onClick={() => set("scope", "city")}>{wardName(ds, ward)} ×</button>}
+          {scope === "area" && area && <button className="chip" aria-pressed onClick={() => set("scope", "city")}>{areaName(area)} ×</button>}
           <span className="mx-2 h-5 w-px shrink-0 bg-rule" aria-hidden="true" />
           <button className="chip" aria-pressed={flagsOnly} onClick={() => set("flags", flagsOnly ? null : "1")}>⚑ Raised only</button>
           <span className="mx-2 h-5 w-px shrink-0 bg-rule" aria-hidden="true" />
@@ -106,9 +122,9 @@ function LedgerBody({ ds }: { ds: Dataset }) {
 
       <div className="mt-8">
         {needsHome ? (
-          <Empty title="You have not chosen a ward yet."><Link to="/ward" className="link">Find my ward</Link></Empty>
+          <Empty title="You have not chosen your area yet."><Link to="/area" className="link">Find my area</Link></Empty>
         ) : needsWatch ? (
-          <Empty title="You are not watching any ward.">Open a ward on the <Link to="/map" className="link">map</Link> and choose “Watch this ward”.</Empty>
+          <Empty title="You are not watching any place.">Open a constituency's report card and choose “Watch”.</Empty>
         ) : list.length === 0 ? (
           <Empty title="No entry matches these filters." />
         ) : (

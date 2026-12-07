@@ -21,7 +21,8 @@ export function Wordmark() {
 }
 
 const NAV: { to: string; label: string; short: string; icon: IconName }[] = [
-  { to: "/ward", label: "My ward", short: "Ward", icon: "home" },
+  { to: "/area", label: "My area", short: "Area", icon: "home" },
+  { to: "/city", label: "Bengaluru", short: "City", icon: "trendingUp" },
   { to: "/ledger", label: "Ledger", short: "Ledger", icon: "file" },
   { to: "/map", label: "Map", short: "Map", icon: "layers" },
   { to: "/search", label: "Search", short: "Search", icon: "search" },
@@ -98,7 +99,7 @@ export function Navbar() {
 export function MobileTabBar() {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-ink bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden" aria-label="Mobile">
-      <div className="grid grid-cols-6">
+      <div className="grid grid-cols-7">
         {NAV.map((n) => (
           <NavLink
             key={n.to}

@@ -1,8 +1,8 @@
 import { Link, useParams } from "react-router-dom";
 import { Bar, BriefRow, Gate, duration, per100 } from "../components/insight";
 import { Folio, SectionHead } from "../components/ui";
-import { cardName, useBrief, useWardCards } from "../data/store";
-import type { WardCard } from "../data/types";
+import { cardName, useAreas, useBrief, useWardCards } from "../data/store";
+import { MAP_ERA, mapEra, type WardCard } from "../data/types";
 import { inr } from "../lib/format";
 import { useApp } from "../state/AppState";
 
@@ -14,7 +14,7 @@ export default function WardReport() {
       <Gate s={cs} rows={8}>
         {cs.status === "ready" && (cs.cards[key]
           ? <Card c={cs.cards[key]} cards={cs.cards} />
-          : <div><Folio>Ward report card</Folio><p className="mt-6 text-[22px]">No ward “{key}” in the loaded records. <Link to="/ward" className="link">Find your ward</Link>.</p></div>)}
+          : <div><Folio>Ward report card</Folio><p className="mt-6 text-[22px]">No ward “{key}” in the loaded records. <Link to="/area" className="link">Find your area</Link>.</p></div>)}
       </Gate>
     </div>
   );
@@ -24,6 +24,8 @@ function Card({ c, cards }: { c: WardCard; cards: Record<string, WardCard> }) {
   const brief = useBrief();
   const { followed, toggleFollow, homeWard, setHomeWard, showToast } = useApp();
   const label = cardName(c);
+  const areas = useAreas();
+  const area = areas.status === "ready" ? areas.data.areas.find((a) => [...a.neighbourhoods, ...a.older].some((x) => x.key === c.key)) : undefined;
   const fys = brief.status === "ready" ? brief.summary.fys : Object.keys(c.byFy).sort();
   const yearsWith = fys.filter((fy) => c.byFy[fy]);
   const fyMax = Math.max(1, ...Object.values(c.byFy));
@@ -34,9 +36,13 @@ function Card({ c, cards }: { c: WardCard; cards: Record<string, WardCard> }) {
 
   return (
     <article>
-      <Folio>Ward report card · {c.regime}-ward map</Folio>
+      <Folio>Ward report card · {mapEra(c.regime)}</Folio>
       <h1 className="mt-4 text-[44px] font-normal leading-[1.02] tracking-[-0.025em] sm:text-[64px]">{label}</h1>
-      {c.ac && <p className="mt-3 text-[19px] text-ink2">Assembly constituency: {c.ac}</p>}
+      {area ? (
+        <p className="mt-3 text-[19px] text-ink2">
+          In <Link to={`/a/${area.id}`} className="link">{area.name} constituency</Link>. This is a ward on {MAP_ERA[c.regime]?.long ?? mapEra(c.regime)}; the constituency card adds up every map and year.
+        </p>
+      ) : c.ac ? <p className="mt-3 text-[19px] text-ink2">Assembly constituency: {c.ac}</p> : null}
 
       {/* ---- the sentence */}
       <div className="rule-double mt-8 grid gap-10 pt-6 lg:grid-cols-[1fr_320px]">
@@ -127,7 +133,7 @@ function Card({ c, cards }: { c: WardCard; cards: Record<string, WardCard> }) {
             {others.map((o) => (
               <li key={o.key}>
                 <Link to={`/w/${encodeURIComponent(o.key)}`} className="grid grid-cols-[1fr_auto] gap-4 border-b border-rule py-3 hover:text-sindoor">
-                  <span><span className="block text-[19px]">{cardName(o)}</span><span className="folio !text-ink3">{o.regime}-ward map · {o.works} works</span></span>
+                  <span><span className="block text-[19px]">{cardName(o)}</span><span className="folio !text-ink3">{mapEra(o.regime)} · {o.works} works</span></span>
                   <span className="num self-center text-[14px]">{o.works ? inr(o.paidRs) : "no records"}</span>
                 </Link>
               </li>
