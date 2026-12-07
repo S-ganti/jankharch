@@ -20,6 +20,8 @@ export const CATEGORIES: Category[] = [
 export type Flag = "paid-exceeds-order" | "identical-bills";
 
 export interface Bill {
+  /** IFMS work bill id */
+  id?: string;
   no?: string;
   date?: string; // ISO yyyy-mm-dd: payment (RTGS) date when published
   /** bill register date, when the source gives a separate payment date */
@@ -31,6 +33,8 @@ export interface Bill {
   deductionRs?: number;
   /** [source index into meta.sources, 1-based line number in that file] */
   src: [number, number];
+  /** every published row for a bill paid in instalments (each row repeats the bill amount) */
+  legs?: { date?: string; rtgs?: string; netRs?: number; src: [number, number] }[];
 }
 
 export interface Work {
@@ -55,7 +59,7 @@ export interface Work {
 
 export interface Source {
   file: string;
-  kind: "works" | "boundaries";
+  kind: "works" | "boundaries" | "evidence";
   regime: string;
   /** set when the ward map was inferred rather than stated by the publisher */
   regimeNote?: string;
@@ -86,7 +90,56 @@ export interface Meta {
   fys: string[];
   regimes: string[];
   warnings: { kind: string; count: number; detail: string }[];
+  repeated?: { bills: number; rows: number; rs: number };
+  evidence?: {
+    matchedBills: number;
+    ledgerBills: number;
+    jobs: number;
+    jobMismatch: number;
+    reconcile: { checked: number; equal: number; ledgerRs: number; ifmsRs: number };
+    kept: Record<string, number>;
+    droppedTypes: Record<string, number>;
+    droppedByName?: number;
+  };
 }
+
+/** Document coverage from the IFMS archive: number of ledger works with each kind of document. */
+export interface Coverage {
+  works: number;
+  linked: number;
+  approval: number;
+  technical: number;
+  tender: number;
+  agreement: number;
+  before: number;
+  during: number;
+  after: number;
+  completion: number;
+  quality: number;
+  beforeAndAfter: number;
+}
+
+/** [document code, url tail relative to EVIDENCE_PORTAL or a full url] */
+export type Doc = [string, string];
+
+export interface JobEvidence {
+  orders: Record<string, { date?: string; docs: Doc[] }>;
+  heads: string[];
+  funds: string[];
+  bills: Record<string, { wo?: string; type?: string; docs: Doc[] }>;
+}
+
+export const EVIDENCE_PORTAL = "https://accounts.bbmp.gov.in/vssIFMS/Files";
+export const docHref = (d: Doc) => (/^https?:/.test(d[1]) ? d[1] : EVIDENCE_PORTAL + d[1]);
+
+export const DOC_LABEL: Record<string, string> = {
+  EST: "Estimate", AS: "Administrative approval", TS: "Technical sanction", DPR: "Detailed project report",
+  TEN: "Tender document", AGR: "Agreement", WO: "Work order", PMCWO: "Consultant's work order",
+  SCHB: "Schedule B (bill of quantities)", PERT: "Work schedule (PERT chart)", MB: "Measurement book", BILL: "Bill",
+  P1: "Photo before work", P2: "Photo during work", P3: "Photo after work",
+  QC: "Quality-control report", IR: "Inspection report", PMC: "Consultant's report",
+  CC: "Completion certificate", JC: "Joint certificate", RH: "Register of hand-over",
+};
 
 export interface Ward {
   key: string;
@@ -144,6 +197,7 @@ export interface Summary {
     biggest: WorkBrief[];
     latest: WorkBrief[];
     gaps: { noWorkOrderAmount: number; noBillDate: number; worksWithoutBoundary: number };
+    evidence?: Coverage;
   };
 }
 
@@ -168,4 +222,5 @@ export interface WardCard {
   rank?: number;
   peers?: number;
   peerMedianRs?: number;
+  evidence?: Coverage;
 }

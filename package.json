@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "data": "node scripts/build-data.mjs",
+    "data": "node scripts/build-data.mjs && node scripts/build-ifms.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },

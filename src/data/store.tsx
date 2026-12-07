@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Category, Meta, Source, Summary, Ward, WardCard, Work } from "./types";
+import type { Category, JobEvidence, Meta, Source, Summary, Ward, WardCard, Work } from "./types";
 
 export interface WardStat {
   key: string;
@@ -275,4 +275,23 @@ export function search(ds: Dataset, q: string, limit = 30) {
 export function useDataset(): Dataset | null {
   const s = useData();
   return useMemo(() => (s.status === "ready" ? s : null), [s]);
+}
+
+// ---- IFMS documents, one shard per first three characters of the job number
+const shardCache = new Map<string, Promise<Record<string, JobEvidence> | null>>();
+
+export function useEvidence(job: string | undefined): Loadable<{ ev: JobEvidence | null }> {
+  const [state, setState] = useState<Loadable<{ ev: JobEvidence | null }>>({ status: "loading" });
+  useEffect(() => {
+    if (!job) { setState({ status: "ready", ev: null }); return; }
+    const key = job.slice(0, 3).replace(/[^A-Za-z0-9]/g, "_");
+    let p = shardCache.get(key);
+    if (!p) { p = getJSON<Record<string, JobEvidence>>(`evidence/${key}.json`); shardCache.set(key, p); }
+    let live = true;
+    setState({ status: "loading" });
+    p.then((s) => live && setState({ status: "ready", ev: s?.[job] ?? null }))
+      .catch((e) => { shardCache.delete(key); if (live) setState({ status: "error", message: String(e) }); });
+    return () => { live = false; };
+  }, [job]);
+  return state;
 }

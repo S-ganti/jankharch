@@ -17,7 +17,7 @@ JanKharch is a static, browser-only site. It does not hold or invent figures: a 
 | Ward boundaries | OpenCity ward maps: 198, 243 and 225 wards (the 225-ward map carries assembly constituencies) | **In the ledger** |
 | Budget allocation | GBA corporation budgets 2026-27 (PDF/XLSX) | next to link |
 | Tender published / awarded | Karnataka Public Procurement Portal (KPPP) | next to link; no bulk award export |
-| Approval, geo-tagged progress, completion | not published in machine-readable form | — |
+| Approval, tender and agreement documents, before/during/after photos, completion certificates, quality reports | Documents attached to each bill on BBMP's IFMS portal, indexed from the [Vonter/blr-municipal-accounts](https://github.com/Vonter/blr-municipal-accounts) archive (ODbL 1.0). Linked per work; identity papers and contact details left out | **Linked** |
 | Audit | Karnataka State Audit and Accounts Department, CAG | years behind, not itemised |
 
 Full research on every level of government: [docs/data-sources.md](docs/data-sources.md).
@@ -33,10 +33,17 @@ OpenCity's portal blocks automated downloads, so the fetch step is manual:
    - `ward-cards.json`: one precomputed report card per ward, loaded when a ward page opens.
    - `wards.json`: ward boundaries for the map and the location finder.
    - `works.json`: every work and bill. Large; loaded only by the ledger, entries, map and search.
+   - `evidence/*.json`: links to each work's IFMS documents, sharded by job number; loaded only when a work's page opens. Built by [scripts/build-ifms.mjs](scripts/build-ifms.mjs) from `bills.csv.zip` and `payments.csv.zip` (download from [Vonter/blr-municipal-accounts](https://github.com/Vonter/blr-municipal-accounts/blob/main/DATA.md)) when they are in `data/raw/`.
 4. Read the build report: every file's column mapping and every row set aside is listed.
 5. Commit `public/data/`; pushing to `main` redeploys the site.
 
 The pipeline ([scripts/build-data.mjs](scripts/build-data.mjs)) detects column names, groups bill instalments by job number, skips summary rows, files office-code wards as city-wide, drops byte-identical duplicate files, fixes boundary files with lat/lon transposed, records the SHA-256 of every input, and keeps a file+line pointer on every bill.
+
+Bills paid in instalments appear in the OpenCity files once per transfer, each row repeating the bill amount. The pipeline merges rows with the same IFMS bill id and counts the bill once, using its latest transfer row (whose amount equals the IFMS net for all 6,047 such bills) and that row's year, listing every transfer row on the work's page. Checked against the IFMS archive, the counted amount equals IFMS's net amount for 26,368 of 26,454 bills (₹16,843.1 Cr counted against ₹16,841.6 Cr in IFMS).
+
+### Licence of derived data
+
+The document index in `public/data/evidence/` and the coverage counts derived from it are built from the Vonter/blr-municipal-accounts archive, which is licensed under the [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). They are shared under the same licence. Links point to documents hosted on BBMP's portal; JanKharch does not copy them.
 
 Optional: `data/sources.json` overrides a file's title, URL, licence, FY, regime or retrieval date, keyed by filename.
 

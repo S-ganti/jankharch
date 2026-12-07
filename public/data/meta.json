@@ -1,5 +1,5 @@
 {
- "builtAt": "2026-12-07T14:38:56.735Z",
+ "builtAt": "2026-12-07T14:59:43.828Z",
  "sources": [
   {
    "file": "3cd0f9a1-a899-46a8-81e4-b79834ad8408.csv",
@@ -21,11 +21,11 @@
     "net": "nett",
     "wodetails": "wodetails",
     "brdetails": "brnumber",
-    "deduction": "deduction"
+    "deduction": "deduction",
+    "billId": "id"
    },
    "unmappedColumns": [
-    "slno",
-    "id"
+    "slno"
    ]
   },
   {
@@ -61,11 +61,11 @@
     "net": "nett",
     "wodetails": "wodetails",
     "brdetails": "brnumber",
-    "deduction": "deduction"
+    "deduction": "deduction",
+    "billId": "id"
    },
    "unmappedColumns": [
-    "slno",
-    "id"
+    "slno"
    ]
   },
   {
@@ -88,11 +88,11 @@
     "net": "nett",
     "wodetails": "wodetails",
     "brdetails": "brnumber",
-    "deduction": "deduction"
+    "deduction": "deduction",
+    "billId": "id"
    },
    "unmappedColumns": [
-    "slno",
-    "id"
+    "slno"
    ]
   },
   {
@@ -128,11 +128,11 @@
     "net": "nett",
     "wodetails": "wodetails",
     "brdetails": "brnumber",
-    "deduction": "deduction"
+    "deduction": "deduction",
+    "billId": "id"
    },
    "unmappedColumns": [
-    "slno",
-    "id"
+    "slno"
    ]
   },
   {
@@ -155,11 +155,11 @@
     "net": "nett",
     "wodetails": "wodetails",
     "brdetails": "brnumber",
-    "deduction": "deduction"
+    "deduction": "deduction",
+    "billId": "id"
    },
    "unmappedColumns": [
-    "slno",
-    "id"
+    "slno"
    ]
   },
   {
@@ -182,11 +182,11 @@
     "net": "nett",
     "wodetails": "wodetails",
     "brdetails": "brnumber",
-    "deduction": "deduction"
+    "deduction": "deduction",
+    "billId": "id"
    },
    "unmappedColumns": [
-    "slno",
-    "id"
+    "slno"
    ]
   },
   {
@@ -209,11 +209,11 @@
     "net": "nett",
     "wodetails": "wodetails",
     "brdetails": "brnumber",
-    "deduction": "deduction"
+    "deduction": "deduction",
+    "billId": "id"
    },
    "unmappedColumns": [
-    "slno",
-    "id"
+    "slno"
    ]
   },
   {
@@ -237,11 +237,10 @@
     "net": "nett",
     "wodetails": "wodetails",
     "brdetails": "brnumber",
-    "deduction": "deduction"
+    "deduction": "deduction",
+    "billId": "id"
    },
-   "unmappedColumns": [
-    "id"
-   ]
+   "unmappedColumns": []
   },
   {
    "file": "c57cb808-16cc-4dc7-87e1-4ec55ae58dd3.csv",
@@ -263,11 +262,11 @@
     "net": "nett",
     "wodetails": "wodetails",
     "brdetails": "brnumber",
-    "deduction": "deduction"
+    "deduction": "deduction",
+    "billId": "id"
    },
    "unmappedColumns": [
-    "slno",
-    "id"
+    "slno"
    ]
   },
   {
@@ -282,15 +281,41 @@
    "url": "https://data.opencity.in/dataset/87b978d1-352e-4b90-aa2c-9991e55d3425/resource/4dd58225-3ad2-4a99-9003-4e8d71e7f99f/download/e56d21e8-0c44-4c35-9e5d-c732f6f59c97.kml",
    "license": "As published by the source",
    "retrievedAt": "2026-12-05"
+  },
+  {
+   "file": "bills.csv.zip",
+   "kind": "evidence",
+   "regime": "per row",
+   "sha256": "239d3b67396b10500b38ff43ed6665326f452f5c73432c303201797f3b35cdf6",
+   "rows": 26454,
+   "bytes": 55580873,
+   "title": "BBMP works bills with attachments (Works Bill Public View)",
+   "publisher": "Vonter/blr-municipal-accounts, from BBMP's IFMS Portal and Works Bill Public View",
+   "url": "https://github.com/Vonter/blr-municipal-accounts",
+   "license": "ODbL 1.0 (Open Database License); some contents © BBMP",
+   "retrievedAt": "2026-12-05"
+  },
+  {
+   "file": "payments.csv.zip",
+   "kind": "evidence",
+   "regime": "per row",
+   "sha256": "fbfb844c9a6e569b29594ad60be00c446c14a69939bf810279183398f315a6c2",
+   "rows": 26454,
+   "bytes": 87049302,
+   "title": "BBMP payments with attachments (IFMS Portal)",
+   "publisher": "Vonter/blr-municipal-accounts, from BBMP's IFMS Portal and Works Bill Public View",
+   "url": "https://github.com/Vonter/blr-municipal-accounts",
+   "license": "ODbL 1.0 (Open Database License); some contents © BBMP",
+   "retrievedAt": "2026-12-05"
   }
  ],
  "totals": {
-  "works": 22803,
-  "bills": 32596,
-  "paidRs": 230609180018,
+  "works": 18534,
+  "bills": 26454,
+  "paidRs": 168430846469,
   "sanctionedRs": 0,
-  "contractors": 2490,
-  "wards": 641
+  "contractors": 2480,
+  "wards": 640
  },
  "fys": [
   "2022-23",
@@ -323,6 +348,67 @@
    "kind": "desc-phone-removed",
    "count": 1,
    "detail": "Phone-like numbers in work descriptions were removed"
+  },
+  {
+   "kind": "bill-repeated-legs",
+   "count": 1,
+   "detail": "Bills paid in instalments are printed once per transfer, each row repeating the bill amount; counted once, at the last transfer (see the data desk)"
   }
- ]
+ ],
+ "repeated": {
+  "bills": 6047,
+  "rows": 6142,
+  "rs": 62178333549
+ },
+ "evidence": {
+  "matchedBills": 26454,
+  "ledgerBills": 26454,
+  "jobs": 16486,
+  "jobMismatch": 131,
+  "reconcile": {
+   "checked": 26454,
+   "equal": 26368,
+   "ledgerRs": 168430846469,
+   "ifmsRs": 168415985802
+  },
+  "kept": {
+   "DPR": 46362,
+   "PMCWO": 46534,
+   "TEN": 69712,
+   "EST": 63956,
+   "AS": 52692,
+   "TS": 53828,
+   "SCHB": 82860,
+   "AGR": 60792,
+   "WO": 62760,
+   "JC": 49500,
+   "P1": 47150,
+   "RH": 43898,
+   "QC": 57796,
+   "IR": 37578,
+   "PMC": 40282,
+   "PERT": 34744,
+   "P2": 47558,
+   "P3": 48162,
+   "MB": 73776,
+   "CC": 52718,
+   "BILL": 59066
+  },
+  "droppedTypes": {
+   "PAN Card Copy": 27440,
+   "GSTIN Certificate": 54682,
+   "BBMP License Copy": 55936,
+   "Contractor GST Invoice": 38748,
+   "Others": 184976,
+   "Additional Documents.": 116468,
+   "Documents": 6296,
+   "Additional Documents": 32002,
+   "Others..": 10055,
+   "BG/FD": 4,
+   "Contractor Cancelled Cheque": 16,
+   "PAN": 1,
+   "BG-Others": 2
+  },
+  "droppedByName": 468
+ }
 }

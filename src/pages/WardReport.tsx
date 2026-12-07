@@ -91,12 +91,37 @@ function Card({ c, cards }: { c: WardCard; cards: Record<string, WardCard> }) {
             <SectionHead mark="IV" id="w-who" title="Who was paid most here" />
             <div className="mt-4">{c.contractors.map((x) => <Bar key={x.name} label={x.name} value={x.paidRs} max={c.contractors[0].paidRs} figure={inr(x.paidRs)} note={`${x.share}% of this ward`} to={`/search?q=${encodeURIComponent(x.name)}`} />)}</div>
           </section>
+
+          {c.evidence && c.evidence.works > 0 && (() => {
+            const e = c.evidence;
+            const in100 = (n: number) => Math.round((n / e.works) * 100);
+            const few = e.works < 20;
+            const share = (n: number) => (few ? `${n} of ${e.works}` : `${in100(n)} in 100`);
+            const cityBA = brief.status === "ready" && brief.summary.city.evidence ? Math.round((brief.summary.city.evidence.beforeAndAfter / brief.summary.city.evidence.works) * 100) : undefined;
+            const rows: [number, string][] = [
+              [e.approval, "Administrative approval"],
+              [e.tender, "Tender document"],
+              [e.before, "Photo before work"],
+              [e.after, "Photo after work"],
+              [e.completion, "Completion certificate"],
+              [e.quality, "Quality or inspection report"],
+            ];
+            return (
+              <section aria-labelledby="w-docs" className="lg:col-span-2">
+                <SectionHead mark="V" id="w-docs" title="Documents you can open" />
+                <p className="mt-3 max-w-measure text-[17px] text-ink2">
+                  For {share(e.beforeAndAfter)} works here, the city's accounts portal holds photos from before and after the work{cityBA != null ? ` (city: ${cityBA} in 100)` : ""}. Open any work on this card to see its documents. They are the department's own uploads; an attached file is not proof the work was done well.
+                </p>
+                <div className="mt-3">{rows.map(([n, label]) => <Bar key={label} label={label} value={n} max={e.works} figure={share(n)} note={few ? undefined : `${n} of ${e.works} works`} />)}</div>
+              </section>
+            );
+          })()}
         </div>
       )}
 
       {others.length > 0 && (
         <section className="mt-16" aria-labelledby="w-also">
-          <SectionHead mark="V" id="w-also" title="The same place on the other ward maps" />
+          <SectionHead mark={c.evidence?.works ? "VI" : "V"} id="w-also" title="The same place on the other ward maps" />
           <p className="mt-3 max-w-measure text-[17px] text-ink2">Bengaluru's wards were redrawn, and payment files use different maps in different years. These wards cover the centre of this one; their records are kept separate, not added together.</p>
           <ul className="mt-4">
             {others.map((o) => (

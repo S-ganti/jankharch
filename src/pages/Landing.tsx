@@ -5,19 +5,32 @@ import { Folio, Seal, SectionHead } from "../components/ui";
 import { useBrief, type Brief } from "../data/store";
 import { inr, roman } from "../lib/format";
 
-const STAGES: [string, "live" | "pending" | "closed"][] = [
-  ["Budget allocation", "pending"],
-  ["Approval", "closed"],
-  ["Tender published", "pending"],
-  ["Tender awarded", "pending"],
-  ["Work order", "live"],
-  ["Payments", "live"],
-  ["Geo-tagged progress", "closed"],
-  ["Completion certificate", "closed"],
-  ["Audit", "closed"],
-  ["Citizen feedback", "pending"],
+type Cov = NonNullable<Brief["summary"]["city"]["evidence"]>;
+/** The ten steps. `docs` = which coverage count shows the step on BBMP's portal. */
+const STAGES: { name: string; status: "live" | "docs" | "pending" | "closed"; docs?: keyof Cov }[] = [
+  { name: "Budget head", status: "pending" },
+  { name: "Administrative approval", status: "docs", docs: "approval" },
+  { name: "Tender published", status: "docs", docs: "tender" },
+  { name: "Contract signed", status: "docs", docs: "agreement" },
+  { name: "Work order", status: "live" },
+  { name: "Payments", status: "live" },
+  { name: "Photos of the work", status: "docs", docs: "beforeAndAfter" },
+  { name: "Completion", status: "docs", docs: "completion" },
+  { name: "Quality checks", status: "docs", docs: "quality" },
+  { name: "Citizen feedback", status: "closed" },
 ];
-const STATUS_TEXT = { live: "Published", pending: "Published elsewhere, not yet linked", closed: "Not published as data" };
+const STATUS_TEXT = { live: "Published as data", docs: "Documents on the city's portal", pending: "Published elsewhere, not yet linked", closed: "Not collected yet" };
+const DOC_ROWS: [keyof Cov, string][] = [
+  ["approval", "Administrative approval"],
+  ["technical", "Technical sanction or estimate"],
+  ["tender", "Tender document"],
+  ["agreement", "Signed agreement"],
+  ["before", "Photo before work"],
+  ["during", "Photo during work"],
+  ["after", "Photo after work"],
+  ["completion", "Completion certificate"],
+  ["quality", "Quality or inspection report"],
+];
 
 /** "April 2022" from "2022-23" */
 const fyStart = (fy: string) => `April ${fy.slice(0, 4)}`;
@@ -40,6 +53,7 @@ function Front({ b }: { b: Brief }) {
   const fyMax = Math.max(...c.byFy.map((y) => y.paidRs));
   const waitMax = Math.max(...c.wait.buckets.map((x) => x.bills));
   const longWait = c.wait.buckets.filter((x) => /year/.test(x.label)).reduce((t, x) => t + x.share, 0);
+  const ev = c.evidence;
   const agencyInTop = c.contractorsTop.some((x) => /^KRIDL\b/i.test(x.name));
 
   return (
@@ -127,12 +141,25 @@ function Front({ b }: { b: Brief }) {
           <Finding
             mark="05" id="f-years"
             claim="Year by year, as published."
-            how="Each year rests on the files the city has released for it. Some years come as one file, later years as several (one per ward map), so compare years with care: a lower year may be a smaller release, not less spending."
+            how="Each year rests on the files the city has released for it. Some years come as one file, later years as several (one per ward map), so compare years with care: a lower year may be a smaller release, not less spending. A bill paid in instalments is counted once, in the year its last transfer was made."
           >
             {c.byFy.map((y) => (
               <Bar key={y.fy} label={`FY ${y.fy}`} value={y.paidRs} max={fyMax} figure={inr(y.paidRs)} note={`${y.works.toLocaleString("en-IN")} works · ${y.files} file${y.files === 1 ? "" : "s"}`} to={`/ledger?fy=${y.fy}`} />
             ))}
           </Finding>
+
+          {ev && (
+            <Finding
+              mark="06" id="f-docs"
+              claim={<>For <span className="text-sindoor">{Math.round((ev.beforeAndAfter / ev.works) * 100)} in 100 works</span>, the city's own portal holds photos from before and after the work. You can open them.</>}
+              how={<>BBMP attaches documents to each bill in its accounts system (IFMS). We matched {ev.linked.toLocaleString("en-IN")} of {ev.works.toLocaleString("en-IN")} works to that system by bill number and counted which kinds of document are attached. An attached document is not proof the work was done well: photos are uploaded by the department, and we have not checked what each one shows. Identity papers and contractor contact details are left out.</>}
+              more={<Link to="/search" className="link">Open a work to see its documents →</Link>}
+            >
+              {DOC_ROWS.map(([k, label]) => (
+                <Bar key={k} label={label} value={ev[k]} max={ev.works} figure={`${Math.round((ev[k] / ev.works) * 100)} in 100`} note={`${ev[k].toLocaleString("en-IN")} works`} accent={k === "before" || k === "after" || k === "completion"} />
+              ))}
+            </Finding>
+          )}
         </div>
       </section>
 
@@ -152,19 +179,24 @@ function Front({ b }: { b: Brief }) {
 
       {/* ---- what is missing */}
       <section className="mx-auto mt-24 max-w-page px-5 sm:px-8" aria-labelledby="trail">
-        <SectionHead mark="II" id="trail" title="What the city does not publish" aside="the ten steps of a public rupee" />
+        <SectionHead mark="II" id="trail" title="What is published, and what is not" aside="the ten steps of a public rupee" />
         <p className="mt-5 max-w-measure text-[19px] leading-relaxed">
-          A rupee of public works passes ten steps, from the budget to the citizen who uses the road. Only two are published as data you can count.
+          A rupee of public works passes ten steps, from the budget to the citizen who uses the road. Only two are published as data you can count; for five more, documents sit on the city's accounts portal, one PDF at a time.
           {" "}<strong className="font-medium">Not one of the {c.works.toLocaleString("en-IN")} works</strong> comes with the amount it was sanctioned for{c.gaps.noWorkOrderAmount === c.works ? "" : ` (${c.gaps.noWorkOrderAmount.toLocaleString("en-IN")} without)`}, so nobody can tell from these files how much of a work is finished or still to be paid.
         </p>
         <ol className="mt-8 grid gap-px border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-5">
-          {STAGES.map(([name, status], i) => (
-            <li key={name} className="bg-paper p-5">
-              <span className={`num text-[13px] ${status === "live" ? "text-sindoor" : "text-ink3"}`}>{roman(i + 1)}</span>
-              <p className={`mt-6 text-[19px] leading-tight ${status === "live" ? "" : "text-ink2"}`}>{name}</p>
-              <p className={`folio mt-2 ${status === "live" ? "!text-sindoor" : ""}`}>{STATUS_TEXT[status]}</p>
-            </li>
-          ))}
+          {STAGES.map(({ name, status: st, docs }, i) => {
+            const status = st === "docs" && !ev ? "pending" : st;
+            const on = status === "live" || status === "docs";
+            return (
+              <li key={name} className="bg-paper p-5">
+                <span className={`num text-[13px] ${on ? "text-sindoor" : "text-ink3"}`}>{roman(i + 1)}</span>
+                <p className={`mt-6 text-[19px] leading-tight ${on ? "" : "text-ink2"}`}>{name}</p>
+                <p className={`folio mt-2 ${on ? "!text-sindoor" : ""}`}>{STATUS_TEXT[status]}</p>
+                {docs && ev && <p className="num mt-1 text-[13px] text-ink2">{Math.round((ev[docs] / ev.works) * 100)} in 100 works{docs === "beforeAndAfter" ? " (before and after)" : ""}</p>}
+              </li>
+            );
+          })}
         </ol>
         <p className="mt-5 text-[16px] text-ink2"><Link to="/data" className="link">Where each figure comes from, and how it is checked →</Link></p>
       </section>

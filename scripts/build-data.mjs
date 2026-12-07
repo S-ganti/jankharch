@@ -77,6 +77,8 @@ const COLUMNS = {
   wodetails: [/^wodetails$/, /^workorderdetails$/],
   brdetails: [/^brnumber$/, /^brdetails$/],
   deduction: [/^deduction$/, /^deductions$/],
+  // IFMS work bill id: the key that joins OpenCity rows to the IFMS archives
+  billId: [/^id$/, /^workbillid$/],
   date: [/^paymentdate$/, /^paiddate$/, /^cbrdate$/, /^brdate$/, /^billdate$/, /^sbrdate$/, /^date$/, /^workorderdate$/, /^wodate$/],
   billNo: [/^cbrno$/, /^brno$/, /^sbrno$/, /^billno$/, /^billnumber$/],
   fy: [/^fy$/, /^financialyear$/, /^year$/, /^finyear$/],
@@ -653,6 +655,7 @@ function main() {
       }
       if (!w.contractor && ctr.name) w.contractor = ctr.name;
       w.bills.push({
+        id: get(r, "billId") || undefined,
         no: get(r, "billNo") || packedBR.billNo || undefined,
         date,
         billDate: packedBR.paidDate ? packedBR.billDate : undefined,
@@ -666,6 +669,41 @@ function main() {
     sources[srcIdx].rows = loaded;
     report.push(`  loaded ${loaded} bill rows`);
   }
+
+  // ---- one bill, one count
+  // A bill paid in instalments (IFMS "staggered release", several RTGS legs)
+  // appears once per leg in the OpenCity files, each row repeating the bill's
+  // net amount. Checked against the IFMS archive (bills.csv.zip): the amount on
+  // the latest transfer row equals the IFMS net for all 6,047 such bills (the
+  // earliest row does for only 5,152). So we keep the latest row as the bill,
+  // count it once in the year it was settled, and list every printed row under
+  // `legs` so nothing from the source disappears from view.
+  const byBill = new Map();
+  for (const w of works.values()) for (const b of w.bills) {
+    if (!b.id) continue;
+    const g = byBill.get(b.id);
+    if (g) g.push({ w, b }); else byBill.set(b.id, [{ w, b }]);
+  }
+  let repeatedRows = 0, repeatedRs = 0, repeatedBills = 0;
+  for (const g of byBill.values()) {
+    if (g.length < 2) continue;
+    g.sort((x, y) => (x.b.date ?? "9").localeCompare(y.b.date ?? "9") || x.b.src[0] - y.b.src[0] || x.b.src[1] - y.b.src[1]);
+    const keep = g[g.length - 1];
+    keep.b.legs = g.map(({ b }) => ({ date: b.date, rtgs: b.rtgs, netRs: b.netRs ?? b.grossRs, src: b.src }));
+    repeatedBills++;
+    for (const { w, b } of g.slice(0, -1)) {
+      w.bills.splice(w.bills.indexOf(b), 1);
+      const amt = b.netRs ?? b.grossRs ?? 0;
+      w.paidRs -= amt;
+      repeatedRows++;
+      repeatedRs += amt;
+    }
+  }
+  if (repeatedRows) {
+    warn("bill-repeated-legs", "Bills paid in instalments are printed once per transfer, each row repeating the bill amount; counted once, at the last transfer (see the data desk)");
+    report.push(`BILLS repeated across transfers: ${repeatedBills} bills, ${repeatedRows} extra rows, ₹${(repeatedRs / 1e7).toFixed(1)} Cr not double counted`);
+  }
+  for (const [k, w] of works) if (!w.bills.length) works.delete(k);
 
   // ---- derive per-work fields and flags
   const list = [...works.values()];
@@ -704,6 +742,7 @@ function main() {
     fys: [...new Set(list.map((w) => w.fy))].sort(),
     regimes: [...new Set(wards.map((w) => w.regime))].sort(),
     warnings: [...warnings.values()],
+    repeated: { bills: repeatedBills, rows: repeatedRows, rs: Math.round(repeatedRs) },
   };
 
   writeFileSync(join(OUT, "meta.json"), JSON.stringify(meta, null, 1));

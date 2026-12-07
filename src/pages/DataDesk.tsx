@@ -2,18 +2,20 @@ import { Folio, SectionHead, WithData } from "../components/ui";
 import { useDataset, type Dataset } from "../data/store";
 import { fmtDate, inr, roman } from "../lib/format";
 
-const COVERAGE: [string, string, "live" | "pending" | "closed"][] = [
-  ["Budget allocation", "GBA corporation budgets 2026-27 (PDF/XLSX on OpenCity) — to be parsed and linked by ward and head of account", "pending"],
-  ["Administrative approval", "Not published in machine-readable form", "closed"],
-  ["Tender published", "Karnataka Public Procurement Portal (KPPP) — notices are public; linking by job number pending", "pending"],
-  ["Tender awarded", "KPPP — no bulk award export found; RTI is the likely route", "pending"],
+const COVERAGE: [string, string, "live" | "docs" | "pending" | "closed"][] = [
+  ["Budget head", "IFMS budget head and fund of each bill (shown on each work). Corporation budget line items (PDF/XLSX) not yet linked", "pending"],
+  ["Administrative approval", "IFMS bill attachments (approval, technical sanction, estimate, project report), linked per work", "docs"],
+  ["Tender published", "IFMS bill attachments (tender document). KPPP notices not yet linked by job number", "docs"],
+  ["Contract signed", "IFMS bill attachments (agreement)", "docs"],
   ["Work order", "BBMP/GBA IFMS work-order releases via OpenCity", "live"],
   ["Payments", "BBMP/GBA IFMS bill instalments via OpenCity", "live"],
-  ["Geo-tagged progress", "Not published", "closed"],
-  ["Completion certificate", "Not published", "closed"],
-  ["Audit", "Karnataka State Audit and Accounts Department; CAG local-body reports (years behind, not itemised)", "closed"],
+  ["Photos of the work", "IFMS bill attachments (before, during, after photos). Not checked by us", "docs"],
+  ["Completion", "IFMS bill attachments (completion and joint certificates)", "docs"],
+  ["Quality checks", "IFMS bill attachments (quality-control and inspection reports). The statutory audit (Karnataka State Audit and Accounts Department) is years behind and not itemised", "docs"],
   ["Citizen feedback", "Requires a server; not built", "pending"],
 ];
+const STATUS_LABEL = { live: "In the ledger", docs: "Linked documents", pending: "Next", closed: "Not published" };
+const KIND_LABEL = { works: "Work orders & bills", boundaries: "Ward boundaries", evidence: "Bill documents (IFMS)" };
 
 export default function DataDesk() {
   const ds = useDataset();
@@ -51,7 +53,7 @@ function Body({ ds }: { ds: Dataset }) {
                     <p className="num break-all text-[12px] text-ink3">{s.file}</p>
                     <a href={s.url} target="_blank" rel="noreferrer" className="link text-[14px]">{s.publisher} ↗</a>
                   </td>
-                  <td className="py-3 pr-4 text-[15px]">{s.kind === "works" ? "Work orders & bills" : "Ward boundaries"}<span className="folio block">{s.regime}{s.regimeNote ? " (inferred)" : ""}</span>{s.regimeNote && <span className="mt-1 block text-[13px] italic text-ink3">{s.regimeNote}</span>}</td>
+                  <td className="py-3 pr-4 text-[15px]">{KIND_LABEL[s.kind]}<span className="folio block">{s.regime}{s.regimeNote ? " (inferred)" : ""}</span>{s.regimeNote && <span className="mt-1 block text-[13px] italic text-ink3">{s.regimeNote}</span>}</td>
                   <td className="num py-3 pr-4 text-[14px]">{s.rows.toLocaleString("en-IN")}</td>
                   <td className="num py-3 pr-4 text-[11px] text-ink3" title={s.sha256}>{s.sha256.slice(0, 20)}…</td>
                   <td className="num py-3 text-[13px]">{s.retrievedAt}</td>
@@ -62,7 +64,7 @@ function Body({ ds }: { ds: Dataset }) {
         </div>
         <dl className="mt-8 grid grid-cols-2 gap-6 sm:grid-cols-4">
           <div><dt className="folio">Works</dt><dd className="num mt-1 text-[22px]">{m.totals.works.toLocaleString("en-IN")}</dd></div>
-          <div><dt className="folio">Bill rows</dt><dd className="num mt-1 text-[22px]">{m.totals.bills.toLocaleString("en-IN")}</dd></div>
+          <div><dt className="folio">Bills</dt><dd className="num mt-1 text-[22px]">{m.totals.bills.toLocaleString("en-IN")}</dd></div>
           <div><dt className="folio">Paid</dt><dd className="num mt-1 text-[22px]">{inr(m.totals.paidRs)}</dd></div>
           <div><dt className="folio">Boundary wards</dt><dd className="num mt-1 text-[22px]">{ds.wards.length}</dd></div>
         </dl>
@@ -95,6 +97,30 @@ function Body({ ds }: { ds: Dataset }) {
           </div>
         </details>
       </section>
+
+      {(m.repeated || m.evidence) && (
+        <section className="mt-16 max-w-measure" aria-labelledby="ifms">
+          <SectionHead mark="II·a" id="ifms" title="Checked against the city's accounts system" />
+          {m.repeated && m.repeated.rows > 0 && (
+            <p className="mt-4 text-[17px] text-ink2">
+              <strong className="font-medium text-ink">Bills paid in instalments are counted once.</strong> When BBMP pays a bill in two or more transfers, the published payment files print one row per transfer, each repeating the bill's amount. {m.repeated.bills.toLocaleString("en-IN")} bills appear this way, in {m.repeated.rows.toLocaleString("en-IN")} extra rows worth {inr(m.repeated.rs)}. Adding those rows would overstate spending, so each bill is counted once, at its last transfer (whose amount matches the city's accounts system for every such bill), and every transfer row is still listed on the work's page.
+            </p>
+          )}
+          {m.evidence && (
+            <>
+              <p className="mt-4 text-[17px] text-ink2">
+                {m.evidence.matchedBills.toLocaleString("en-IN")} of {m.evidence.ledgerBills.toLocaleString("en-IN")} bills in the ledger were found in an archive of BBMP's IFMS portal by their bill number. For {m.evidence.reconcile.equal.toLocaleString("en-IN")} of them the amount we count equals IFMS's net amount to the rupee. Across all of them we count {inr(m.evidence.reconcile.ledgerRs)} against IFMS's {inr(m.evidence.reconcile.ifmsRs)}.
+              </p>
+              <p className="mt-4 text-[17px] text-ink2">
+                From that archive we link the documents attached to each bill: approvals, tenders, agreements, work orders, measurement books, before/during/after photos, completion certificates and quality reports. Links point to BBMP's own portal; we do not copy the files. <strong className="font-medium text-ink">Left out on purpose:</strong> PAN cards, GST and licence certificates, cancelled cheques, bank guarantees, invoices, and contractor phone numbers and emails, along with untyped "other" attachments that may contain them{m.evidence.droppedByName ? `, and ${m.evidence.droppedByName.toLocaleString("en-IN")} files whose name suggests an identity paper even though they were filed under another type` : ""}.
+              </p>
+              <p className="mt-4 text-[15px] text-ink3">
+                IFMS archive: <a className="link" href="https://github.com/Vonter/blr-municipal-accounts" target="_blank" rel="noreferrer">Vonter/blr-municipal-accounts</a>, compiled from the BBMP IFMS portal and Works Bill Public View, licensed under the Open Database License (ODbL 1.0). The document index derived from it (public/data/evidence/) is shared under the same licence.
+              </p>
+            </>
+          )}
+        </section>
+      )}
     </>
   );
 }
@@ -107,10 +133,10 @@ function Method() {
         <ol className="mt-2">
           {COVERAGE.map(([stage, source, status], i) => (
             <li key={stage} className="grid grid-cols-[48px_1fr] gap-4 border-b border-rule py-4 sm:grid-cols-[48px_220px_1fr_120px]">
-              <span className={`num text-[13px] ${status === "live" ? "text-sindoor" : "text-ink3"}`}>{roman(i + 1)}</span>
+              <span className={`num text-[13px] ${status === "live" || status === "docs" ? "text-sindoor" : "text-ink3"}`}>{roman(i + 1)}</span>
               <span className="text-[18px]">{stage}</span>
               <span className="col-start-2 text-[15px] text-ink2 sm:col-start-auto">{source}</span>
-              <span className={`folio col-start-2 sm:col-start-auto sm:text-right ${status === "live" ? "!text-sindoor" : ""}`}>{status === "live" ? "In the ledger" : status === "pending" ? "Next" : "Not published"}</span>
+              <span className={`folio col-start-2 sm:col-start-auto sm:text-right ${status === "live" || status === "docs" ? "!text-sindoor" : ""}`}>{STATUS_LABEL[status]}</span>
             </li>
           ))}
         </ol>
